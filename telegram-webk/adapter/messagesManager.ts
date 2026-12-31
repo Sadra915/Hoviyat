@@ -1123,7 +1123,7 @@ export class HoviyatMessagesManager {
     if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
   }
 
-  async saveMessage(messageOrOptions:any,note=''):Promise<any> {
+  async addToSavedMessages(messageOrOptions:any,note=''):Promise<any> {
     const message=messageOrOptions?.message&&typeof messageOrOptions.message==='object'?messageOrOptions.message:messageOrOptions;
     const peerId=Number(message?.peerId??messageOrOptions?.peerId);
     const mid=Number(message?.mid??messageOrOptions?.messageId??messageOrOptions?.mid);
@@ -1151,7 +1151,7 @@ export class HoviyatMessagesManager {
     return data;
   }
 
-  async unsaveMessage(messageOrOptions:any):Promise<void> {
+  async removeFromSavedMessages(messageOrOptions:any):Promise<void> {
     const message=messageOrOptions?.message&&typeof messageOrOptions.message==='object'?messageOrOptions.message:messageOrOptions;
     const peerId=Number(message?.peerId??messageOrOptions?.peerId);
     const sourceType=String(message?.hoviyat_saved_source_type||'');
@@ -1168,6 +1168,44 @@ export class HoviyatMessagesManager {
     this.uuidByPeerAndMid.delete(peerId);
     await this.getHistory({peerId,limit:100});
     rootScope.dispatchEvent('history_reload',peerId as any);
+  }
+
+  saveMessage(message:any,options:any={}):any {
+    if(!message||message._==='messageEmpty') return message;
+    const peer=message.peer_id||message.peer;
+    let peerId=Number(message.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) {
+      if(peer?._==='peerUser') peerId=Number(peer.user_id);
+      else if(peer?._==='peerChat') peerId=-Number(peer.chat_id);
+      else if(peer?._==='peerChannel') peerId=-Number(peer.channel_id);
+    }
+    const messageId=toSafeInt(message.mid??message.id);
+    if(!Number.isSafeInteger(peerId)||peerId===0||!messageId) return message;
+    message.mid=messageId;
+    message.peerId=peerId;
+    message.pFlags??={};
+    if(options.isOutgoing) {
+      message.pFlags.out=true;
+      message.pFlags.is_outgoing=true;
+    }
+    if(options.isScheduled) message.pFlags.is_scheduled=true;
+    const messageUuid=String(message.hoviyat_uuid||this.uuidByPeerAndMid.get(peerId)?.get(messageId)||'');
+    if(messageUuid) this.cache(peerId,message,messageUuid);
+    else {
+      let byId=this.messagesByPeer.get(peerId);
+      if(!byId) this.messagesByPeer.set(peerId,byId=new Map());
+      byId.set(messageId,message);
+    }
+    return message;
+  }
+
+  saveMessages(messages:any[],options:any={}):any[] {
+    if(!Array.isArray(messages)||(messages as any).saved) return messages;
+    (messages as any).saved=true;
+    for(let index=0;index<messages.length;index++) {
+      messages[index]=this.saveMessage(messages[index],options);
+    }
+    return messages;
   }
 
   async forwardMessages(options:any):Promise<void> {
@@ -1189,7 +1227,7 @@ export class HoviyatMessagesManager {
       for(const mid of mids) {
         const message=this.messagesByPeer.get(sourcePeerId)?.get(mid);
         if(!message) throw new Error('HOVIYAT_FORWARD_MESSAGE_NOT_LOADED');
-        await this.saveMessage(message);
+        await this.addToSavedMessages(message);
       }
       rootScope.dispatchEvent('history_reload',targetPeerId as any);
       return;
@@ -1254,7 +1292,7 @@ export class HoviyatMessagesManager {
     if(info.kind==='saved') {
       for(const id of messageIds||[]) {
         const message=this.messagesByPeer.get(peerId)?.get(id);
-        if(message) await this.unsaveMessage(message);
+        if(message) await this.removeFromSavedMessages(message);
       }
       this.messagesByPeer.delete(peerId);
       this.uuidByPeerAndMid.delete(peerId);
