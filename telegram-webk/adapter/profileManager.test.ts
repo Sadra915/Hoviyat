@@ -77,6 +77,73 @@ describe('HOVIYAT native profile manager bridge',()=>{
     });
   });
 
+  it('updates the signed-in profile name and bio through the owner-scoped profiles row',async()=>{
+    const {manager,supabase,users}=makeBackend();
+    const uid='00000000-0000-4000-8000-000000000017';
+    const query:any={
+      update:vi.fn(()=>query),
+      eq:vi.fn(()=>query),
+      select:vi.fn(()=>query),
+      maybeSingle:vi.fn(async()=>({data:{id:uid,display_name:'Ada Lovelace',bio:'Profile bio'},error:null}))
+    };
+    supabase.auth={getUser:vi.fn(async()=>({data:{user:{id:uid}},error:null}))};
+    supabase.from=vi.fn((table:string)=>{
+      expect(table).toBe('profiles');
+      return query;
+    });
+    users.applySelfProfileFields=vi.fn(async(fields:any)=>({_:'user',id:17,...fields}));
+    await manager.updateProfile('Ada','Lovelace','Profile bio');
+
+    expect(query.update).toHaveBeenCalledWith({display_name:'Ada Lovelace',bio:'Profile bio'});
+    expect(query.eq).toHaveBeenCalledWith('id',uid);
+    expect(users.applySelfProfileFields).toHaveBeenCalledWith({
+      firstName:'Ada',lastName:'Lovelace',bio:'Profile bio'
+    });
+  });
+
+  it('rejects invalid profile fields before sending an update request',async()=>{
+    const {manager,supabase}=makeBackend();
+    supabase.auth={getUser:vi.fn(async()=>({data:{user:{id:'00000000-0000-4000-8000-000000000017'}},error:null}))};
+    const update=vi.fn();
+    supabase.from=vi.fn(()=>({update}));
+    await expect(manager.updateProfile('','Lovelace','Bio')).rejects.toMatchObject({type:'FIRSTNAME_INVALID'});
+    await expect(manager.updateProfile('Ada','Lovelace','x'.repeat(201))).rejects.toMatchObject({type:'ABOUT_TOO_LONG'});
+    expect(supabase.from).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('uploads a profile avatar to the authenticated user folder and updates the profile row',async()=>{
+    const {manager,supabase,users}=makeBackend();
+    const uid='00000000-0000-4000-8000-000000000017';
+    const query:any={
+      update:vi.fn(()=>query),
+      eq:vi.fn(()=>query),
+      select:vi.fn(()=>query),
+      maybeSingle:vi.fn(async()=>({data:{id:uid,photo_url:'https://cdn.example.test/new-avatar.png'},error:null}))
+    };
+    const storage={
+      upload:vi.fn(async(path:string,_blob:Blob,options:any)=>({data:{path},error:null})),
+      getPublicUrl:vi.fn(()=>({data:{publicUrl:'https://cdn.example.test/new-avatar.png'}})),
+      remove:vi.fn(async()=>({data:[],error:null}))
+    };
+    supabase.auth={getUser:vi.fn(async()=>({data:{user:{id:uid}},error:null}))};
+    supabase.storage={from:vi.fn((bucket:string)=>{
+      expect(bucket).toBe('avatars');
+      return storage;
+    })};
+    supabase.from=vi.fn(()=>query);
+    users.getSelf=vi.fn(async()=>({_:'user',id:17,pFlags:{self:true},hoviyat_photo_url:''}));
+    users.applySelfProfileFields=vi.fn(async(fields:any)=>({_:'user',id:17,...fields}));
+    const blob=new Blob(['image-data'],{type:'image/png'});
+    await manager.uploadProfilePhoto({fileBlob:blob});
+
+    expect(storage.upload).toHaveBeenCalledTimes(1);
+    expect(storage.upload.mock.calls[0][0]).toMatch(new RegExp('^'+uid.replaceAll('-','\\-')+'/'));
+    expect(storage.upload.mock.calls[0][1]).toBe(blob);
+    expect(query.update).toHaveBeenCalledWith({photo_url:'https://cdn.example.test/new-avatar.png'});
+    expect(users.applySelfProfileFields).toHaveBeenCalledWith({photoUrl:'https://cdn.example.test/new-avatar.png'});
+  });
+
   it('supports the upstream getProfile method through the same privacy-aware HOVIYAT RPC',async()=>{
     const {manager,rpc}=makeBackend();
     const profile=await manager.getProfile(42);
