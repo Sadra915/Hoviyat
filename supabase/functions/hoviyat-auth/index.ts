@@ -104,8 +104,45 @@ Deno.serve(async (req: Request) => {
     });
 
     if (createError || !created.user) {
-      // Do not disclose whether a phone identifier is already registered.
-      return reply(409, { error: "ACCOUNT_CREATE_FAILED", message: "ساخت حساب ممکن نشد؛ اگر قبلاً حساب ساخته‌ای، وارد شو." });
+      // A retry can reach this branch when an earlier signup already created the
+      // deterministic phone alias. Never expose account existence; only grant a
+      // session when the supplied password successfully authenticates that account.
+      const duplicateAlias = createError?.code === "email_exists"
+        || /already been registered|already exists/i.test(String(createError?.message || ""));
+      if (duplicateAlias) {
+        const { data: existingLogin, error: existingLoginError } = await authClient.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!existingLoginError && existingLogin.session && existingLogin.user) {
+          const metadata = existingLogin.user.user_metadata || {};
+          return reply(200, {
+            ok: true,
+            existing_account: true,
+            access_token: existingLogin.session.access_token,
+            refresh_token: existingLogin.session.refresh_token,
+            expires_at: existingLogin.session.expires_at,
+            user: {
+              id: existingLogin.user.id,
+              username: String(metadata.username || username),
+              display_name: String(metadata.display_name || displayName || username),
+              phone_login: phone,
+              phone_verified: false,
+            },
+          });
+        }
+        // Same generic response whether the identifier is unknown or the password
+        // does not match. This avoids turning signup into a phone-enumeration API.
+        return reply(200, {
+          ok: false,
+          error: "SIGNUP_OR_LOGIN_UNAVAILABLE",
+          message: "ساخت حساب با این اطلاعات انجام نشد. اگر قبلاً حساب هویت ساخته‌ای، حالت «ورود» را انتخاب کن و رمز درست را وارد کن؛ در غیر این صورت اطلاعات را بررسی کن.",
+        });
+      }
+      return reply(409, {
+        error: "ACCOUNT_CREATE_FAILED",
+        message: "ساخت حساب ممکن نشد. اطلاعات را بررسی کن یا کمی بعد دوباره تلاش کن.",
+      });
     }
 
     const userId = created.user.id;
