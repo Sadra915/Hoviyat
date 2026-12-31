@@ -14,13 +14,22 @@ if(html.includes('assets/img/hoviyat-logo.svg')) throw new Error('Index still re
 const entryMatches=[...html.matchAll(/<script[^>]+src=["']([^"']+\.js)["']/g)];
 if(!entryMatches.length) throw new Error('No JavaScript entry was found in the Vite index.html.');
 
+const entryReference=entryMatches[0][1].split('?')[0].replace(/^\/+/, '');
+const firstEntrySegment=entryReference.split('/')[0];
+const pagesBasePrefix=firstEntrySegment && firstEntrySegment!=='assets' && firstEntrySegment!=='.'
+  ? firstEntrySegment+'/'
+  : '';
+function stripPagesBase(reference) {
+  const clean=decodeURIComponent(String(reference).split('?')[0]).replace(/^\/+/, '');
+  if(pagesBasePrefix && clean.startsWith(pagesBasePrefix)) {
+    return clean.slice(pagesBasePrefix.length);
+  }
+  return clean.replace(/^hoviyat-88143\//i, '');
+}
 const visited=new Set();
 const activeBundles=[];
 function resolveAsset(reference) {
-  const clean=decodeURIComponent(reference.split('?')[0]);
-  // Vite may emit root-absolute URLs when built with a GitHub Pages base path.
-  const relative=clean.replace(/^\/+/, '').replace(/^hoviyat-88143\//, '');
-  return path.resolve(dist,relative);
+  return path.resolve(dist,stripPagesBase(reference));
 }
 function visitJs(reference) {
   const full=resolveAsset(reference);
@@ -67,7 +76,7 @@ const joined=activeBundles.map(item=>item.source).join('\n');
 const stylesheetMatch=html.match(/<link[^>]+href=["']([^"']+\.css)["'][^>]*>/i);
 if(!stylesheetMatch) throw new Error('The emitted Web K stylesheet is missing.');
 const stylesheetReference=decodeURIComponent(stylesheetMatch[1].split(/[?#]/)[0]);
-const stylesheetPath=path.resolve(dist,stylesheetReference.replace(/^\/+/, '').replace(/^hoviyat-88143\//,''));
+const stylesheetPath=path.resolve(dist,stripPagesBase(stylesheetReference));
 if(!stylesheetPath.startsWith(dist+path.sep)||!fs.existsSync(stylesheetPath)) {
   throw new Error('The emitted Web K stylesheet could not be resolved: '+stylesheetReference);
 }
@@ -140,7 +149,7 @@ for(const name of requiredHoviyatManifests){
     throw new Error(name+' must contain the HOVIYAT installed-app icons.');
   }
   for(const icon of manifest.icons){
-    const relative=decodeURIComponent(String(icon.src||'').split(/[?#]/)[0]).replace(/^\/+/,'');
+    const relative=stripPagesBase(String(icon.src||''));
     const target=path.resolve(dist,relative);
     if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||fs.statSync(target).size<1000) {
       throw new Error(name+' references a missing HOVIYAT app icon: '+String(icon.src));
@@ -156,8 +165,7 @@ if(/telegram|t\.me|telegram\.me/i.test(browserConfig)||!browserConfig.includes('
 
 let cssAssetReferencesValidated=0;
 for(const match of stylesheet.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) {
-  const clean=decodeURIComponent(match[1].split(/[?#]/)[0]);
-  const relative=clean.replace(/^\/+/, '').replace(/^hoviyat-88143\//,'');
+  const relative=stripPagesBase(match[1]);
   if(!relative.startsWith('assets/')) continue;
   const target=path.resolve(dist,relative);
   if(!target.startsWith(dist+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()) {
@@ -193,6 +201,7 @@ if(!hasHoviyatSvg) {
 
 console.log(JSON.stringify({
   activeJavaScriptChunks:activeBundles.length,
+  pagesBasePrefix:pagesBasePrefix||'(root)',
   emittedJavaScriptFiles:javascriptFiles.length,
   localModuleReferencesValidated,
   title:'هویت',
