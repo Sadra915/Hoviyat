@@ -167,7 +167,9 @@ const rtmpWorkerBinding=rtmpCallsPatch.indexOf("apiManagerProxy.serviceMessagePo
 assert.ok(rtmpConstruct>=0&&rtmpWorkerBinding>rtmpConstruct,'upstream RTMP controller construct must retain its method boundary');
 assert.ok(rtmpCallsPatch.slice(rtmpConstruct,rtmpWorkerBinding).includes("if(import.meta.env.VITE_HOVIYAT_MODE === 'true') return;"),'RTMP controller must not touch the disabled upstream service worker in HOVIYAT mode');
 
-assert.ok(authGateSource.includes("'device-auth',18000")&&authGateSource.includes("'device-session-sync',12000")&&authGateSource.includes("'login-event',12000"),'each critical auth bootstrap dependency must have its own bounded timeout');
+assert.ok(authGateSource.includes("'phone-auth',180000")&&authGateSource.includes("'device-session-sync',12000")&&authGateSource.includes("'login-event',12000"),'phone authentication and each critical session bootstrap dependency must have bounded timeouts');
+assert.ok(authGateSource.includes('showHoviyatPhoneAuthScreen')&&authGateSource.includes("action:'signup'")&&authGateSource.includes('signInWithPassword'),'fresh HOVIYAT sessions must use the phone/password signup or login screen, never silent device-account provisioning');
+assert.ok(!authGateSource.includes('ensureSilentDeviceIdentity'),'fresh users must not bypass the phone registration screen through silent device identity creation');
 assert.ok(index.includes("markHoviyatStage('auth-flow-mounted')")&&index.includes("markHoviyatStage('ui-mounted')"),'auth fallback and actual messenger UI mount must have distinct startup stages');
 assert.ok(read('index.html').includes('hoviyat-startup-loading')&&read('index.html').includes('hoviyat-startup-stage'),'startup must show a visible HOVIYAT loading state with the current boot stage, not only a blank gradient');
 assert.ok(index.includes('window.setTimeout(resolve, 300)')&&index.includes('await fontsPromise'),'the post-font Android WebView animation-frame wait must be bounded');
