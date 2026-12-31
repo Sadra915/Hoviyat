@@ -23,7 +23,7 @@ async function syncHoviyatDeviceSession():Promise<string> {
     p_device_label:platform==='Android'?'هویت · Android':platform==='iOS'?'هویت · iOS':'هویت · '+platform,
     p_platform:platform,
     p_system_version:ua.slice(0,64),
-    p_app_version:'HOVIYAT Web K'
+    p_app_version:'HOVIYAT Messenger'
   });
   if(error) throw error;
   if(typeof data!=='string') throw new Error('HOVIYAT_SESSION_SYNC_FAILED');
