@@ -27,6 +27,7 @@ export class HoviyatDialogsManager {
   private chats = new Map<number, Chat.chat|Chat.channel>();
   private entityUuidByPeerId = new Map<number,string>();
   private currentUid?:string;
+  private currentSelfPeerId?:number;
   private membersByChatId = new Map<number,Set<string>>();
   private adminsByChatId = new Map<number,Set<string>>();
   private ownersByChatId = new Map<number,string>();
@@ -169,10 +170,30 @@ export class HoviyatDialogsManager {
       const numeric=item.chat_type==='group'?groupIds.get(String(item.chat_id)):channelIds.get(String(item.chat_id));
       if(numeric) this.adminRightsByChatId.set(numeric,item.rights||{});
     }
+    const selfPeerId=userIds.get(uid);
+    if(!selfPeerId) throw new Error('HOVIYAT_SELF_PEER_ID_UNAVAILABLE');
+    this.currentSelfPeerId=selfPeerId;
     const userPeerIds=[...new Set([...userIds.values()])];
     if(userPeerIds.length) await this.users.getApiUsers(userPeerIds);
 
     const now=Math.floor(Date.now()/1000);
+    this.dialogs.set(selfPeerId,{
+      _:'dialog',
+      pFlags:{},
+      peer:{_:'peerUser',user_id:selfPeerId},
+      peerId:selfPeerId as any,
+      top_message:0,
+      read_inbox_max_id:0,
+      read_outbox_max_id:0,
+      unread_count:0,
+      unread_mentions_count:0,
+      unread_reactions_count:0,
+      unread_poll_votes_count:0,
+      notify_settings:EMPTY_NOTIFY,
+      folder_id:0,
+      index_0:Date.now()+2000
+    });
+
     for(const row of chats) {
       const otherUuid=row.members.find(member=>member!==uid);
       const numeric=otherUuid ? userIds.get(otherUuid) : undefined;
@@ -362,6 +383,7 @@ export class HoviyatDialogsManager {
     this.dialogs.clear();
     this.chats.clear();
     this.entityUuidByPeerId.clear();
+    this.currentSelfPeerId=undefined;
     this.membersByChatId.clear();
     this.adminsByChatId.clear();
     this.ownersByChatId.clear();
@@ -371,8 +393,9 @@ export class HoviyatDialogsManager {
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
-  getConversationInfo(peerId:number):{kind:'user'|'group'|'channel'|'system';entityUuid:string}|undefined {
+  getConversationInfo(peerId:number):{kind:'user'|'group'|'channel'|'system'|'saved';entityUuid:string}|undefined {
     if(peerId===SERVICE_PEER_ID) return {kind:'system',entityUuid:'hoviyat-system'};
+    if(this.currentUid&&peerId===this.currentSelfPeerId) return {kind:'saved',entityUuid:this.currentUid};
     const absolute=Math.abs(peerId);
     const entityUuid=this.entityUuidByPeerId.get(absolute);
     if(!entityUuid) return undefined;
@@ -456,7 +479,7 @@ export class HoviyatDialogsManager {
   isDialogMember(peerId:number):boolean {
     const info=this.getConversationInfo(peerId);
     if(!info) return false;
-    if(info.kind==='user') return true;
+    if(info.kind==='user'||info.kind==='saved') return true;
     const numeric=Math.abs(peerId);
     const selfUuid=this.currentUid;
     return Boolean(selfUuid&&this.membersByChatId.get(numeric)?.has(selfUuid));
