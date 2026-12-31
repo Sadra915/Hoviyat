@@ -611,6 +611,21 @@ export class HoviyatUsersManager {
     return 'u' + peerId;
   }
 
+  async applySelfProfileFields(fields:{
+    firstName?:string;lastName?:string;bio?:string;photoUrl?:string
+  }):Promise<MTUser.user> {
+    const self=await this.getSelf();
+    if(fields.firstName!==undefined) self.first_name=fields.firstName;
+    if(fields.lastName!==undefined) self.last_name=fields.lastName;
+    self.sortName=[self.first_name,self.last_name].filter(Boolean).join(' ').toLocaleLowerCase();
+    const extended=self as MTUser.user & {hoviyat_bio?:string;hoviyat_photo_url?:string};
+    if(fields.bio!==undefined) extended.hoviyat_bio=fields.bio;
+    if(fields.photoUrl!==undefined) extended.hoviyat_photo_url=fields.photoUrl;
+    this.users[Number(self.id)]=self;
+    reconcilePeer(Number(self.id) as any,self as any);
+    return self;
+  }
+
   async getUserId(value: unknown): Promise<number | undefined> {
     if(value && typeof value === 'object' && (value as any)._ === 'inputUserSelf') {
       return Number((await this.getSelf()).id);
