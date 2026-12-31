@@ -394,10 +394,28 @@ export class HoviyatDialogsManager {
     for(const table of [
       'hoviyat_chat_metadata_events','hoviyat_chat_admin_rights',
       'hoviyat_chat_member_restrictions','hoviyat_chat_member_tags',
-      'hoviyat_chat_join_requests','hoviyat_chat_invite_links','hoviyat_chat_memberships',
-      'hoviyat_forum_topics','hoviyat_forum_topic_reads'
+      'hoviyat_chat_join_requests','hoviyat_chat_invite_links','hoviyat_chat_memberships'
     ]) {
       channel.on('postgres_changes',{event:'*',schema:'public',table},scheduleRefresh);
+    }
+    let topicRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+    const scheduleTopicRefresh=()=>{
+      if(topicRefreshTimer) clearTimeout(topicRefreshTimer);
+      topicRefreshTimer=setTimeout(async()=>{
+        const forumPeerIds=[...this.dialogs.keys()].filter(peerId=>peerId<0&&this.isForum(peerId));
+        await Promise.all(forumPeerIds.map(async peerId=>{
+          try {
+            await this.getForumTopics(peerId,true);
+            const dialog=this.dialogs.get(peerId);
+            if(dialog) rootScope.dispatchEvent('dialogs_multiupdate',new Map([[peerId,{dialog,topics:this.forumTopicsCacheByPeer.get(peerId)?.topics||new Map()}]]) as any);
+          } catch(error) {
+            console.warn('[HOVIYAT] forum topic realtime refresh failed',peerId,error);
+          }
+        }));
+      },180);
+    };
+    for(const table of ['hoviyat_forum_topics','hoviyat_forum_topic_reads']) {
+      channel.on('postgres_changes',{event:'*',schema:'public',table},scheduleTopicRefresh);
     }
     this.metadataRealtimeChannel=channel;
     channel.subscribe((status:string)=>{
