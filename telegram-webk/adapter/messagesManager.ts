@@ -148,7 +148,15 @@ export class HoviyatMessagesManager {
       const eligible=((data||[]) as SavedMessageRow[])
         .filter(row=>!before||Date.parse(row.created_at)<Date.parse(before))
         .sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
-      return {kind:'saved',conversationKey:info.entityUuid,rows:eligible.slice(-limit)};
+      const rows=eligible.slice(-limit).map(row=>({
+        ...row,
+        type:String(row.message_type||'text'),
+        sender_id:String(row.sender_id||info.entityUuid),
+        reply_to:null,
+        reactions:{},
+        waveform:row.waveform||[]
+      })) as unknown as HoviyatMessageRow[];
+      return {kind:'saved',conversationKey:info.entityUuid,rows};
     }
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
