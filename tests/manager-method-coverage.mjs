@@ -108,6 +108,14 @@ for(const [managerName,fileName] of Object.entries(dialogModules)){
       if(!declaresMethod(read('notificationsManager.ts'),method)) missing.push(managerName+'.'+method+' -> notificationsManager.ts');
       continue;
     }
+    if(managerName==='appMessagesManager'&&method==='toggleDialogsMute') {
+      if(!declaresMethod(read('notificationsManager.ts'),'togglePeerMute')
+        ||!bridge.includes("if(methodName==='toggleDialogsMute') {")
+        ||!bridge.includes('notificationsManager.togglePeerMute({')) {
+        missing.push(managerName+'.'+method+' -> notificationsManager.ts');
+      }
+      continue;
+    }
     if(!declaresMethod(module,method)) missing.push(managerName+'.'+method+' -> '+fileName);
   }
 }
