@@ -599,7 +599,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
 
   const uploadCall = 'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs});';
   if(!source.includes(uploadCall)) throw new Error('Edit Profile avatar manager call marker changed upstream.');
-  source = source.replace(uploadCall,'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob});');
+  source = source.replace(uploadCall,'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob} as any);');
 
   const avatarSaveBlock = [
     "      const {file: fileFn, video: videoFn, videoStartTs, fileBlob, videoBlob} = editPeer.uploadAvatar;",
@@ -621,7 +621,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
     "        // directly to the authenticated avatars Storage adapter.",
     "        promises.push(Promise.resolve().then(() => {",
     "          if(!fileBlob) throw new Error('HOVIYAT_PROFILE_PHOTO_BLOB_REQUIRED');",
-    "          return tab.managers.appProfileManager.uploadProfilePhoto({fileBlob,videoBlob,videoStartTs});",
+    "          return tab.managers.appProfileManager.uploadProfilePhoto({fileBlob,videoBlob,videoStartTs} as any);",
     "        }).catch((err) => {",
     "          photoUploadFailed = true;",
     "          toastError(err, 'HOVIYAT profile photo upload error:');",
