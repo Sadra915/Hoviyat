@@ -502,7 +502,7 @@ export class HoviyatDialogsManager {
           date:Number(row.date||0),
           notify_settings:EMPTY_NOTIFY,
           pFlags:{
-            my:Boolean(row.is_general),
+
             closed:Boolean(row.closed)||undefined,
             hidden:Boolean(row.hidden)||undefined,
             pinned:Boolean(row.pinned)||undefined,
