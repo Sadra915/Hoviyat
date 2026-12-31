@@ -529,6 +529,106 @@ patch('src/pages/bootstrapIm.ts', 'keep optional media assets from blocking the 
   return source;
 });
 
+patch('src/components/avatarEdit.ts', 'preserve edited avatar image blobs for HOVIYAT Storage uploads', (source) => {
+  const typeMarker = [
+    'export type AvatarEditPayload = {',
+    '  file: () => CancellablePromise<InputFile>;',
+    '  video?: () => CancellablePromise<InputFile>;',
+    '  videoStartTs?: number;',
+    '};'
+  ].join('\\n');
+  if(!source.includes(typeMarker)) throw new Error('AvatarEditPayload type marker changed upstream.');
+  source = source.replace(typeMarker, [
+    'export type AvatarEditPayload = {',
+    '  file: () => CancellablePromise<InputFile>;',
+    '  video?: () => CancellablePromise<InputFile>;',
+    '  videoStartTs?: number;',
+    '  fileBlob?: Blob;',
+    '  videoBlob?: Blob;',
+    '};'
+  ].join('\\n'));
+
+  const videoPayload = [
+    "      file: () => upload(resultPayload.thumb.blob, namePrefix + '-cover.jpg'),",
+    "      video: () => upload(resultPayload.blob, namePrefix + '.mp4'),",
+    "      videoStartTs"
+  ].join('\\n');
+  const videoPayloadNext = [
+    "      file: () => upload(resultPayload.thumb.blob, namePrefix + '-cover.jpg'),",
+    "      video: () => upload(resultPayload.blob, namePrefix + '.mp4'),",
+    "      videoStartTs,",
+    "      fileBlob: resultPayload.thumb.blob,",
+    "      videoBlob: resultPayload.blob"
+  ].join('\\n');
+  if(!source.includes(videoPayload)) throw new Error('Avatar video payload marker changed upstream.');
+  source = source.replace(videoPayload,videoPayloadNext);
+
+  const imagePayload = "    file: () => upload(resultPayload.blob, namePrefix + '.jpg')";
+  if(!source.includes(imagePayload)) throw new Error('Avatar image payload marker changed upstream.');
+  source = source.replace(imagePayload,"    file: () => upload(resultPayload.blob, namePrefix + '.jpg'),\\n    fileBlob: resultPayload.blob");
+
+  const plainPayload = "    file: () => uploadBlob(resultPayload.blob, undefined, managers)";
+  if(!source.includes(plainPayload)) throw new Error('Avatar plain upload payload marker changed upstream.');
+  source = source.replace(plainPayload,plainPayload+",\\n    fileBlob: resultPayload.blob");
+
+  const videoThumbPayload = [
+    "    file: () => uploadBlob(resultPayload.thumb.blob, 'cover.jpg', managers),",
+    "    video: () => uploadBlob(resultPayload.blob, 'avatar.mp4', managers),",
+    "    videoStartTs"
+  ].join('\\n');
+  const videoThumbNext = [
+    "    file: () => uploadBlob(resultPayload.thumb.blob, 'cover.jpg', managers),",
+    "    video: () => uploadBlob(resultPayload.blob, 'avatar.mp4', managers),",
+    "    videoStartTs,",
+    "    fileBlob: resultPayload.thumb.blob,",
+    "    videoBlob: resultPayload.blob"
+  ].join('\\n');
+  if(!source.includes(videoThumbPayload)) throw new Error('Avatar cover/video payload marker changed upstream.');
+  source = source.replace(videoThumbPayload,videoThumbNext);
+  return source;
+});
+
+patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blobs and hide unsupported Telegram Business surfaces', (source) => {
+  const userMarker = '  const {user, userFull, bioMaxLength} = props.data;';
+  if(!source.includes(userMarker)) throw new Error('Edit Profile user data marker changed upstream.');
+  source = source.replace(userMarker,userMarker+"\\n  const isHoviyatMode = import.meta.env.VITE_HOVIYAT_MODE === 'true';");
+
+  const destructure = '      const {file: fileFn, video: videoFn, videoStartTs} = editPeer.uploadAvatar;';
+  if(!source.includes(destructure)) throw new Error('Edit Profile avatar destructure marker changed upstream.');
+  source = source.replace(destructure,'      const {file: fileFn, video: videoFn, videoStartTs, fileBlob, videoBlob} = editPeer.uploadAvatar;');
+
+  const uploadCall = 'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs});';
+  if(!source.includes(uploadCall)) throw new Error('Edit Profile avatar manager call marker changed upstream.');
+  source = source.replace(uploadCall,'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob});');
+
+  source = source.replace('<Show when={!hasBirthday()}>','<Show when={!isHoviyatMode && !hasBirthday()}>');
+
+  const wrapSection = (marker,description) => {
+    const start=source.indexOf(marker);
+    if(start<0) throw new Error(description+' section marker missing.');
+    const end=source.indexOf('</Section>',start);
+    if(end<0) throw new Error(description+' section closing marker missing.');
+    const after=end+'</Section>'.length;
+    source=source.slice(0,start)+'<Show when={!isHoviyatMode}>\\n'+source.slice(start,after)+'\\n</Show>'+source.slice(after);
+  };
+  wrapSection('      <Section\\n        name="EditProfile.PersonalChannel.Title"','Personal Channel');
+  wrapSection('      <Section\\n        name="TelegramBusiness"','Telegram Business');
+  wrapSection('      <Section\\n        name="ChatAutomation.Title"','Chat Automation');
+
+  const promiseMarker='    const promises: Promise<any>[] = [];';
+  if(!source.includes(promiseMarker)) throw new Error('Edit Profile save promises marker changed upstream.');
+  source=source.replace(promiseMarker,promiseMarker+'\\n    let profileSaved = false;');
+
+  const closeMarker='    ).then(() => {\\n      tab.close();\\n    }, (err: ApiError) => {';
+  if(!source.includes(closeMarker)) throw new Error('Edit Profile profile-save success marker changed upstream.');
+  source=source.replace(closeMarker,'    ).then(() => {\\n      profileSaved = true;\\n    }, (err: ApiError) => {');
+
+  const raceMarker='    Promise.race(promises).finally(() => {\\n      editPeer.nextBtn.removeAttribute(\'disabled\');\\n    });';
+  if(!source.includes(raceMarker)) throw new Error('Edit Profile save completion marker changed upstream.');
+  source=source.replace(raceMarker,'    Promise.all(promises).finally(() => {\\n      if(profileSaved) tab.close();\\n      editPeer.nextBtn.removeAttribute(\'disabled\');\\n    });');
+  return source;
+});
+
 patch('src/components/avatarNew.tsx', 'render the HOVIYAT logo for the official service identity', (source) => {
   const importLine = "import {NULL_PEER_ID, REPLIES_PEER_ID, HIDDEN_PEER_ID} from '@appManagers/constants';";
   if(!source.includes(importLine)) throw new Error('AvatarNew peer constants import anchor changed upstream.');
