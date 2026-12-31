@@ -1767,7 +1767,7 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     "          استوری‌های هویت",
     "        </button>",
     "      }"
-  ].join('\\n');
+  ].join('\n');
   source=source.replace(storiesRenderMarker,shortcut);
   if(!source.includes('openHoviyatStoriesCenter()')||!source.includes('hoviyat-stories-center-shortcut')) {
     throw new Error('HOVIYAT Stories home shortcut was not installed.');
