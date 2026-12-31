@@ -568,6 +568,19 @@ const profileAdapter=read('src/hoviyat/profileManager.ts');
 const managerBridge=read('src/hoviyat/managerBridge.ts');
 assert.ok(managerBridge.includes('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE')&&managerBridge.includes('hoviyat:manager-network-error'),'failed manager network requests must report the exact manager and method instead of a generic Promise TypeError');
 
+const apiAdapter=read('src/hoviyat/apiManager.ts');
+assert.ok(apiAdapter.includes("getLimit(name:string):number")&&apiAdapter.includes("if(name==='bio') return 200"),'Edit Profile bio maxlength must match the live profiles.bio database constraint');
+assert.ok(managerBridge.includes('HOVIYAT_APP_BUSINESS_METHODS')&&managerBridge.includes("if(managerName==='appBusinessManager'")&&managerBridge.includes("if(methodName==='getConnectedBot')"),'Edit Profile init must have an explicit, transport-free connected-bot absence route');
+assert.ok(managerBridge.includes("'getCachedFullUser'")&&managerBridge.includes("'updateProfile'")&&managerBridge.includes("'uploadProfilePhoto'"),'Edit Profile manager dependencies must be routed through the HOVIYAT profile adapter');
+assert.ok(profileAdapter.includes('async updateProfile(')&&profileAdapter.includes('async uploadProfilePhoto(')&&profileAdapter.includes("storage.from('avatars')"),'HOVIYAT profile edits and avatar uploads must use the authenticated profiles row and avatars Storage bucket');
+assert.ok(profilePatchSource.includes('preserve edited avatar image blobs for HOVIYAT Storage uploads')
+  &&profilePatchSource.includes('fileBlob: resultPayload.blob')
+  &&profilePatchSource.includes('uploadProfilePhoto({fileBlob,videoBlob,videoStartTs})')
+  &&profilePatchSource.includes('if(profileSaved && !photoUploadFailed) tab.close()'),'HOVIYAT Edit Profile must upload edited blobs directly and wait for saves before closing');
+assert.ok(profilePatchSource.includes('name="TelegramBusiness"')&&profilePatchSource.includes('name="ChatAutomation.Title"')
+  &&profilePatchSource.includes('<Show when={!isHoviyatMode}>'),'unsupported Telegram Business surfaces must be hidden in HOVIYAT mode rather than invoking nonexistent backend methods');
+
+
 assert.ok(bridge.includes("'getProfileByPeerId'")&&profileAdapter.includes('async getProfileByPeerId('),'native appProfileManager.getProfileByPeerId must be allowlisted and implemented in HOVIYAT');
 assert.ok(managerBridge.includes("['appProfileManager',new Set<string>(HOVIYAT_APP_PROFILE_METHODS)]"),'the appProfileManager allowlist must be registered in the live HOVIYAT manager method map');
 assert.ok(managerBridge.includes("if(managerName==='appProfileManager' && methodSets.get(managerName)?.has(methodName))")&&managerBridge.includes('return await method.apply(profileManager,args);'),'appProfileManager calls must dispatch to the HoviyatProfileManager instance rather than falling through to the unsupported-method error');
