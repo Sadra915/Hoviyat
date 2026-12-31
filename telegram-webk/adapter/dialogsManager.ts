@@ -33,6 +33,10 @@ export class HoviyatDialogsManager {
   private ownersByChatId = new Map<number,string>();
   private permissionsByChatId = new Map<number,Record<string,boolean>>();
   private adminRightsByChatId = new Map<number,Record<string,boolean>>();
+  private forumTopicsCacheByPeer = new Map<number,any>();
+  private forumTopicsLoaded = new Set<number>();
+  private forumTopicsLoading = new Map<number,Promise<any[]>>();
+  private forumPaginationOffsets = new Map<number,{date:number;id:number;topic:number}>();
   private metadataRealtimeChannel:any;
   private metadataRealtimeUid?:string;
   private metadataRefreshTimer:any;
@@ -71,11 +75,10 @@ export class HoviyatDialogsManager {
   }
 
   private dispatchDialogsUpdated():void {
-    // The upstream dialogs_multiupdate listener expects [peerId,{dialog,topics}]
-    // tuples. An empty array fires the event but refreshes no visible rows.
+    // Keep native Web K topic listeners in sync with their parent forum dialogs.
     const updates=this.getAllDialogs().map(dialog=>[
       dialog.peerId,
-      {dialog,topics:[] as any[]}
+      {dialog,topics:this.forumTopicsCacheByPeer.get(Number(dialog.peerId))?.topics||new Map()}
     ]);
     rootScope.dispatchEvent('dialogs_multiupdate',updates as any);
   }
@@ -258,8 +261,8 @@ export class HoviyatDialogsManager {
         _:'chat',
         id:numeric,
         title:row.name||'گروه',
-        pFlags:{noforwards:row.content_protection||undefined},
-        hoviyat_forum_unavailable:Boolean(row.is_forum),
+        pFlags:{noforwards:row.content_protection||undefined,forum:row.is_forum||undefined,megagroup:row.is_forum||undefined},
+        hoviyat_chat_type:'group',
         content_protection:Boolean(row.content_protection),
         boosts_unrestrict:Number(row.boosts_to_unblock_restrictions||0),
         boosts_applied:0,
@@ -415,19 +418,25 @@ export class HoviyatDialogsManager {
     this.ownersByChatId.clear();
     this.permissionsByChatId.clear();
     this.adminRightsByChatId.clear();
+    this.forumTopicsCacheByPeer.clear();
+    this.forumTopicsLoaded.clear();
+    this.forumTopicsLoading.clear();
+    this.forumPaginationOffsets.clear();
     await this.fillConversations();
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
 
-  getAnyDialog(peerId:number,threadOrSavedId?:number|string):Dialog.dialog|undefined {
-    const dialog=this.dialogs.get(Number(peerId));
+  getAnyDialog(peerId:number,threadOrSavedId?:number|string):any {
+    const numericPeer=Number(peerId);
+    const dialog=this.dialogs.get(numericPeer);
     if(!dialog) return undefined;
-    // HOVIYAT Saved Messages is the signed-in user's own dialog. There are no
-    // topic/thread sub-dialogs in this backend yet, so only resolve the actual
-    // parent dialog; never synthesize forum or saved-thread objects.
     if(threadOrSavedId!==undefined) {
-      const info=this.getConversationInfo(Number(peerId));
+      const info=this.getConversationInfo(numericPeer);
+      const threadId=Number(threadOrSavedId);
+      if(info?.kind==='group'&&this.isForum(numericPeer)&&Number.isSafeInteger(threadId)) {
+        return this.getForumTopic(numericPeer,threadId);
+      }
       if(info?.kind!=='saved') return undefined;
     }
     return dialog;
@@ -435,6 +444,139 @@ export class HoviyatDialogsManager {
 
   getCachedDialogs():Dialog.dialog[] {
     return this.getAllDialogs();
+  }
+
+  private forumCache(peerId:number):any {
+    let cache=this.forumTopicsCacheByPeer.get(peerId);
+    if(!cache) {
+      const topics=new Map<number,any>();
+      cache={
+        topics,
+        temporaryTopics:new Map<number,any>(),
+        deletedTopics:new Set<number>(),
+        getTopicPromises:new Map<number,Promise<any>>(),
+        index:{
+          search:(query:string)=>[...topics.values()].filter((topic:any)=>String(topic.title||'').toLocaleLowerCase().includes(String(query||'').toLocaleLowerCase()))
+        }
+      };
+      this.forumTopicsCacheByPeer.set(peerId,cache);
+    }
+    return cache;
+  }
+
+  async getForumTopics(peerId:number,force=false):Promise<any[]> {
+    const numericPeer=Number(peerId);
+    const info=this.getConversationInfo(numericPeer);
+    if(info?.kind!=='group'||!this.isForum(numericPeer)) return [];
+    const cache=this.forumCache(numericPeer);
+    if(!force&&this.forumTopicsLoaded.has(numericPeer)) return [...cache.topics.values()];
+    const pending=this.forumTopicsLoading.get(numericPeer);
+    if(pending&&!force) return pending;
+    const load=(async()=>{
+      const {data,error}=await this.supabase.rpc('hoviyat_get_forum_topics',{
+        p_group_id:info.entityUuid,p_limit:500
+      });
+      if(error) throw error;
+      cache.topics.clear();
+      for(const row of (data||[]) as any[]) {
+        const id=Number(row.topic_id);
+        if(!Number.isSafeInteger(id)||id<=0) continue;
+        const topic={
+          _:'forumTopic',
+          id,
+          peerId:numericPeer as any,
+          peer:{_:'peerChat',chat_id:Math.abs(numericPeer)},
+          title:String(row.title||'موضوع'),
+          icon_color:Number(row.icon_color||0),
+          icon_emoji_id:row.icon_emoji_id||undefined,
+          top_message:Number(row.top_message||0),
+          read_inbox_max_id:Math.max(0,Number(row.top_message||0)-Number(row.unread_count||0)),
+          read_outbox_max_id:0,
+          unread_count:Number(row.unread_count||0),
+          unread_mentions_count:0,
+          unread_reactions_count:0,
+          unread_poll_votes_count:0,
+          date:Number(row.date||0),
+          notify_settings:EMPTY_NOTIFY,
+          pFlags:{
+            my:Boolean(row.is_general),
+            closed:Boolean(row.closed)||undefined,
+            hidden:Boolean(row.hidden)||undefined,
+            pinned:Boolean(row.pinned)||undefined,
+            unread_mark:Boolean(row.unread_mark)||undefined
+          }
+        };
+        cache.topics.set(id,topic);
+      }
+      this.forumTopicsLoaded.add(numericPeer);
+      const dialog=this.dialogs.get(numericPeer);
+      if(dialog) rootScope.dispatchEvent('dialogs_multiupdate',new Map([[numericPeer,{dialog,topics:cache.topics}]]) as any);
+      return [...cache.topics.values()];
+    })();
+    this.forumTopicsLoading.set(numericPeer,load);
+    try { return await load; }
+    finally { this.forumTopicsLoading.delete(numericPeer); }
+  }
+
+  getForumTopicsCache(peerId:number):any { return this.forumCache(Number(peerId)); }
+  getForumTopicsCacheIfExists(peerId:number):any { return this.forumTopicsCacheByPeer.get(Number(peerId)); }
+  async getForumTopicById(peerId:number,topicId?:number):Promise<any> {
+    const cache=this.forumCache(Number(peerId));
+    if(topicId!==undefined&&cache.topics.has(Number(topicId))) return cache.topics.get(Number(topicId));
+    await this.getForumTopics(Number(peerId));
+    return topicId===undefined?undefined:cache.topics.get(Number(topicId));
+  }
+  getForumTopic(peerId:number,topicId:number):any {
+    return this.forumTopicsCacheByPeer.get(Number(peerId))?.topics.get(Number(topicId));
+  }
+  async getForumTopicOrReload(peerId:number,topicId:number):Promise<any> {
+    const current=this.getForumTopic(peerId,topicId);
+    if(current) return current;
+    await this.getForumTopics(peerId,true);
+    return this.getForumTopic(peerId,topicId);
+  }
+  flushForumTopicsCache(peerId:number):void {
+    this.forumTopicsCacheByPeer.delete(Number(peerId));
+    this.forumTopicsLoaded.delete(Number(peerId));
+    this.forumTopicsLoading.delete(Number(peerId));
+  }
+  getForumTopicsPaginationOffsets(peerId:number):{date:number;id:number;topic:number} {
+    return this.forumPaginationOffsets.get(Number(peerId))||{date:0,id:0,topic:0};
+  }
+  updateForumTopicsPaginationOffsets(peerId:number,topics:any[]):void {
+    const last=(topics||[]).at(-1);
+    if(last) this.forumPaginationOffsets.set(Number(peerId),{date:Number(last.date||0),id:Number(last.top_message||0),topic:Number(last.id||0)});
+  }
+  setTemporaryForumTopic(topic:any):()=>void {
+    const peerId=Number(topic?.peerId),id=Number(topic?.id);
+    if(!Number.isSafeInteger(peerId)||!Number.isSafeInteger(id)) return ()=>{};
+    const cache=this.forumCache(peerId);
+    cache.temporaryTopics.set(id,topic);
+    return ()=>cache.temporaryTopics.delete(id);
+  }
+  processTopics(peerId:number,result:any):any {
+    if(Array.isArray(result)) {
+      const cache=this.forumCache(Number(peerId));
+      for(const topic of result) cache.topics.set(Number(topic.id),topic);
+      this.forumTopicsLoaded.add(Number(peerId));
+    }
+    return result;
+  }
+  async processTopicsPromise(peerId:number,promise:Promise<any>):Promise<any> {
+    const result=await promise;
+    return this.processTopics(peerId,result);
+  }
+  getForumUnreadCount(peerId:number):{unreadCount:number;unreadUnmutedCount:number} {
+    const topics=[...(this.forumTopicsCacheByPeer.get(Number(peerId))?.topics?.values()||[])];
+    const unread=topics.filter((topic:any)=>Number(topic.unread_count||0)>0);
+    return {unreadCount:unread.length,unreadUnmutedCount:unread.length};
+  }
+  canManageTopic(topic:any):boolean {
+    return this.hasRights(Math.abs(Number(topic?.peerId||0)),'manage_topics');
+  }
+  canReopenTopic(peerId:number,threadId:number):boolean {
+    const topic=this.getForumTopic(peerId,threadId);
+    return Boolean(topic?.pFlags?.closed&&this.canManageTopic(topic));
   }
 
   getPinnedOrders():Record<number,number[]> {
@@ -507,7 +649,7 @@ export class HoviyatDialogsManager {
     const rights=this.adminRightsByChatId.get(id);
     return rights?Boolean(rights.view_participants):true;
   }
-  isForum(_chatId:number):boolean { return false; }
+  isForum(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.forum); }
   isMegagroup(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.megagroup); }
   isInChat(chatId:number,userPeerId?:number):boolean {
     const memberUuid=userPeerId===undefined
