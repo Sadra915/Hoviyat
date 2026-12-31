@@ -140,6 +140,105 @@ try {
 
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'});
+  // Exercise the authenticated workerless boot path. The earlier smoke test ran
+  // with an empty browser profile and stopped at phone auth, so it never tested
+  // state-loaded -> language -> bootstrapIm -> appDialogsManager.start.
+  const smokeUserId='11111111-1111-4111-8111-111111111111';
+  const smokeUser={
+    id:smokeUserId,aud:'authenticated',role:'authenticated',
+    email:'smoke-user@login.hoviyat.invalid',
+    email_confirmed_at:new Date().toISOString(),
+    phone:null,confirmed_at:new Date().toISOString(),
+    app_metadata:{provider:'email',providers:['email'],hoviyat_identity_mode:'phone_password'},
+    user_metadata:{username:'smoke_user',display_name:'HOVIYAT Smoke'},
+    created_at:new Date().toISOString(),updated_at:new Date().toISOString()
+  };
+  const jwtPayload=Buffer.from(JSON.stringify({
+    sub:smokeUserId,aud:'authenticated',role:'authenticated',
+    exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000)
+  })).toString('base64url');
+  const smokeSession={
+    access_token:'eyJhbGciOiJub25lIn0.'+jwtPayload+'.smoke',
+    token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,
+    refresh_token:'hoviyat-startup-smoke-refresh-token',user:smokeUser
+  };
+  const storageKey='sb-'+new URL(supabaseUrl).hostname.split('.')[0]+'-auth-token';
+  await page.addInitScript(({key,session})=>{
+    localStorage.setItem(key,JSON.stringify(session));
+  },{key:storageKey,session:smokeSession});
+  const smokeBackendRequests=[];
+  await page.route(supabaseUrl+'/**',async route=>{
+    const request=route.request();
+    const url=new URL(request.url());
+    const headers={
+      'access-control-allow-origin':'*',
+      'access-control-allow-methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS',
+      'access-control-allow-headers':'authorization,apikey,content-type,x-client-info,accept,accept-profile,content-profile,prefer',
+      'content-type':'application/json; charset=utf-8'
+    };
+    if(request.method()==='OPTIONS') {
+      await route.fulfill({status:204,headers,body:''});
+      return;
+    }
+    const pathname=url.pathname;
+    if(pathname==='/auth/v1/user') {
+      smokeBackendRequests.push('GET /auth/v1/user');
+      await route.fulfill({status:200,headers,body:JSON.stringify(smokeUser)});
+      return;
+    }
+    if(pathname.startsWith('/rest/v1/rpc/')) {
+      const rpcName=pathname.slice('/rest/v1/rpc/'.length);
+      let args={};
+      try { args=request.postDataJSON()||{}; } catch {}
+      smokeBackendRequests.push('RPC '+rpcName);
+      let data=[];
+      if(rpcName==='get_my_phone_login_identifier') {
+        data=[{phone:'+33600000000',phone_verified:false,phone_discoverable:false}];
+      } else if(rpcName==='sync_hoviyat_device_session') {
+        data='smoke-device-session-id';
+      } else if(rpcName==='resolve_hoviyat_peer_ids') {
+        data=(args.p_entity_ids||[]).filter(id=>id===smokeUserId).map(id=>({entity_uuid:id,peer_id:17}));
+      } else if(rpcName==='get_hoviyat_peer_users') {
+        data=(args.p_peer_ids||[]).includes(17)?[{
+          peer_id:17,entity_uuid:smokeUserId,username:'smoke_user',
+          display_name:'HOVIYAT Smoke',photo_url:null,bio:null,
+          verified:false,online:false,last_seen_at:null,is_contact:false,is_self:true
+        }]:[];
+      } else if(rpcName==='get_hoviyat_system_unread_count') {
+        data=0;
+      } else if(rpcName==='get_hoviyat_user_profile_full') {
+        data={peer_id:Number(args.p_peer_id||17),entity_uuid:smokeUserId,
+          username:'smoke_user',display_name:'HOVIYAT Smoke',photo_url:null,bio:null,
+          verified:false,online:false,last_seen_at:null,is_contact:false,is_self:true,
+          created_at:new Date().toISOString(),common_chats_count:0};
+      } else if(rpcName==='get_hoviyat_messages_v2'||rpcName==='get_hoviyat_system_messages'
+        ||rpcName==='get_saved_messages'||rpcName.includes('unread_counts')
+        ||rpcName.includes('member_directory')||rpcName.includes('admin_rights')) {
+        data=[];
+      } else if(rpcName.includes('unread_count')||rpcName.includes('count')) {
+        data=0;
+      } else if(rpcName.startsWith('record_')||rpcName.startsWith('set_')||rpcName.startsWith('mark_')) {
+        data=null;
+      }
+      await route.fulfill({status:200,headers,body:JSON.stringify(data)});
+      return;
+    }
+    if(pathname.startsWith('/rest/v1/')) {
+      smokeBackendRequests.push(request.method()+' '+pathname);
+      await route.fulfill({status:200,headers,body:'[]'});
+      return;
+    }
+    if(pathname.startsWith('/functions/v1/')) {
+      smokeBackendRequests.push('FUNCTION '+pathname);
+      await route.fulfill({status:200,headers,body:JSON.stringify({ok:true})});
+      return;
+    }
+    await route.fulfill({status:200,headers,body:'{}'});
+  });
+  console.log('[HOVIYAT] Authenticated startup fixture enabled:',JSON.stringify({
+    userId:smokeUserId,backend:'isolated Playwright route fixture'
+  }));
+
   const pageErrors=[];
   const failedRequests=[];
   const failedResponses=[];
