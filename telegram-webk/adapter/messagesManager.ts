@@ -1055,22 +1055,29 @@ export class HoviyatMessagesManager {
     const peerId=Number(options?.peerId);
     const text=String(options?.text||'');
     if(!text.trim()) return;
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_MESSAGE_PEER');
+    const info=this.requireConversation(peerId);
+    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     const scheduleDate=options?.scheduleDate??options?.schedule_date;
+    const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
     if(scheduleDate!==undefined&&scheduleDate!==null&&Number(scheduleDate)!==0) {
-      const scheduledReply=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
-      if(scheduledReply) throw new Error('HOVIYAT_SCHEDULED_REPLIES_NOT_SUPPORTED_YET');
+      if(info.kind==='saved') throw new Error('HOVIYAT_SAVED_NOTES_CANNOT_BE_SCHEDULED');
+      if(info.kind==='channel'&&replyToMid) throw new Error('HOVIYAT_CHANNEL_SCHEDULED_REPLIES_NOT_SUPPORTED');
+      let scheduledReplyUuid:string|null=null;
+      if(replyToMid) {
+        scheduledReplyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid)||null;
+        if(!scheduledReplyUuid) throw new Error('HOVIYAT_REPLY_MESSAGE_NOT_LOADED');
+      }
       const {data,error}=await this.supabase.rpc('hoviyat_schedule_message',{
         p_peer_id:peerId,
         p_body:text.trim(),
         p_schedule_at:this.scheduleDateToIso(scheduleDate),
-        p_reply_to:null
+        p_reply_to:scheduledReplyUuid
       });
       if(error) throw error;
       return;
     }
     const {uuid:selfUuid,peerId:selfPeerId}=await this.getSelf();
-    const info=this.requireConversation(peerId);
-    if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     if(info.kind==='saved') {
       const {error}=await this.supabase.rpc('hoviyat_add_saved_note',{p_body:text.trim()});
       if(error) throw error;
@@ -1079,8 +1086,11 @@ export class HoviyatMessagesManager {
       return;
     }
     let replyUuid:string|undefined;
-    const replyToMid=Number(options?.replyToMsgId||options?.replyTo?.reply_to_msg_id||0);
-    if(replyToMid) replyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid);
+    if(replyToMid) {
+      if(info.kind==='channel') throw new Error('HOVIYAT_CHANNEL_TEXT_REPLIES_NOT_SUPPORTED');
+      replyUuid=this.uuidByPeerAndMid.get(peerId)?.get(replyToMid);
+      if(!replyUuid) throw new Error('HOVIYAT_REPLY_MESSAGE_NOT_LOADED');
+    }
 
     let result:any;
     if(info.kind==='user') {
