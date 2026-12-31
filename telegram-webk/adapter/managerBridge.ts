@@ -37,7 +37,7 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
 ] as const;
 
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
-  dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly'],
+  dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','getPinnedOrders','getCachedDialogs','getAnyDialog','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly'],
   appMessagesManager:[
     'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById','togglePeerMute',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','sendFile','sendGrouped','editMessage','deleteMessages',
