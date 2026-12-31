@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "telegram-webk/adapter/**"
+      - "README-APK.md"
+      - ".gitmodules"
+      - "reference/**"
       - "scripts/fetch-telegram-web-k.sh"
       - "scripts/patch-telegram-web-k.mjs"
       - "scripts/test-hoviyat-webk-startup.mjs"
@@ -212,6 +215,57 @@ jobs:
             exit 1
           fi
 
+
+      - name: Package reproducible HOVIYAT full-source ZIP
+        run: |
+          set -euo pipefail
+          BUNDLE="$RUNNER_TEMP/HOVIYAT-FULL-SOURCE"
+          rm -rf "$BUNDLE"
+          mkdir -p "$BUNDLE/telegram-web-k" "$BUNDLE/hoviyat-project"
+
+          # Exact pinned and patched Web K source; omit only generated build output and dependencies.
+          tar -C "$RUNNER_TEMP/telegram-web-k" --exclude='.git' --exclude='node_modules' --exclude='dist' --exclude='playwright-report' --exclude='test-results' -cf - . | tar -C "$BUNDLE/telegram-web-k" -xf -
+
+          for item in README.md README-APK.md package.json capacitor.config.json .gitmodules .env.example docs scripts tests supabase telegram-webk/adapter archive reference .github HOVIYAT_MANAGER_SURFACE_AUDIT.json; do
+            if [ -e "$GITHUB_WORKSPACE/$item" ]; then
+              mkdir -p "$BUNDLE/hoviyat-project/$(dirname "$item")"
+              cp -a "$GITHUB_WORKSPACE/$item" "$BUNDLE/hoviyat-project/$item"
+            fi
+          done
+
+          if [ -d android ]; then
+            cp -a android "$BUNDLE/hoviyat-project/android"
+            rm -rf "$BUNDLE/hoviyat-project/android/.gradle" "$BUNDLE/hoviyat-project/android/app/build"
+          fi
+
+          find "$BUNDLE" -type d -name node_modules -prune -exec rm -rf {} +
+          find "$BUNDLE" -type d -name .git -prune -exec rm -rf {} +
+          find "$BUNDLE" -type f -name .git -delete
+          find "$BUNDLE" -type f -name '.env' -delete
+          find "$BUNDLE" -type f -name '.env.local' -delete
+          find "$BUNDLE" -type f -name '.env.production' -delete
+
+          cat > "$BUNDLE/SOURCE-BUNDLE-MANIFEST.md" <<EOF
+          # HOVIYAT Full Source Bundle
+
+          Generated from HOVIYAT main commit: $GITHUB_SHA
+          Web K source pin: TelegramOrg/Telegram-web-k (scripts/fetch-telegram-web-k.sh)
+          Previous HOVIYAT recovery snapshot: $(git -C "$GITHUB_WORKSPACE" rev-parse HEAD:reference/hoviyat-previous)
+          Legacy PWA snapshot: $(git -C "$GITHUB_WORKSPACE" rev-parse HEAD:reference/hoviyat-legacy-pwa)
+
+          Includes patched Web K source, HOVIYAT adapters, Supabase migrations/functions, tests,
+          scripts, docs, Android shell sources and pinned recovery snapshots.
+
+          This is a reproducible bundle from pinned repository sources, not a byte-for-byte
+          copy of the separately uploaded 2026-12-25 handoff ZIP. GPL-3.0-only and required
+          upstream attribution files are retained.
+          EOF
+
+          command -v zip >/dev/null
+          (cd "$RUNNER_TEMP" && zip -qr -9 "$GITHUB_WORKSPACE/HOVIYAT-Full-Source.zip" HOVIYAT-FULL-SOURCE)
+          unzip -t "$GITHUB_WORKSPACE/HOVIYAT-Full-Source.zip" >/dev/null
+          ls -lh "$GITHUB_WORKSPACE/HOVIYAT-Full-Source.zip"
+
       - name: Upload HOVIYAT manager surface audit
         if: always() && hashFiles('HOVIYAT_MANAGER_SURFACE_AUDIT.json') != ''
         uses: actions/upload-artifact@v4
@@ -225,5 +279,13 @@ jobs:
         with:
           name: hoviyat-original-webk-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload complete HOVIYAT source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-full-source-zip
+          path: HOVIYAT-Full-Source.zip
           if-no-files-found: error
           retention-days: 14

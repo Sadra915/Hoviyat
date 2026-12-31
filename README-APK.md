@@ -7,7 +7,7 @@
 1. وارد تب Actions مخزن شوید.
 2. گردش‌کار Build Hoviyat Android APK را انتخاب کنید.
 3. شاخهٔ main را انتخاب و Run workflow را اجرا کنید.
-4. پس از پایان موفق، از بخش Artifacts فایل hoviyat-original-webk-android-debug را دریافت کنید.
+4. پس از پایان موفق، دو Artifact دریافت می‌کنید: `hoviyat-original-webk-android-debug` برای APK و `hoviyat-full-source-zip` برای ZIP سورس کامل.
 
 [باز کردن گردش‌کار ساخت APK](.github/workflows/build-apk.yml)
 
@@ -27,3 +27,7 @@
 | نام نمایشی | هویت |
 | مسیر ورودی | خروجی Vite از Web K |
 | بک‌اند | Supabase هویت |
+
+## بستهٔ کامل سورس
+
+Workflow علاوه بر APK، یک ZIP بازتولیدپذیر از سورس Web K پین‌شده و Patchشده، Adapterهای HOVIYAT، مهاجرت‌ها و توابع Supabase، تست‌ها، اسکریپت‌ها، پوستهٔ Android و Snapshotهای بازیابی قبلی تولید می‌کند. این ZIP نسخهٔ بازتولیدشده از سورس پین‌شده است و کپی بایت‌به‌بایت فایل handoff آپلودشدهٔ ۲۵ دسامبر نیست.

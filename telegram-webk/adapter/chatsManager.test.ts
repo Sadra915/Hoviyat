@@ -141,4 +141,44 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
     await expect(manager.toggleJoinRequest(-101,true,{guardBotId:42})).rejects.toThrow('HOVIYAT_GUARD_BOT_AUTOMATION_NOT_AVAILABLE');
   });
+  it('checks group/channel usernames through the native availability RPC',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+
+    await expect(manager.checkUsername(-101,' @New_Channel ')).resolves.toBe(true);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_check_chat_username',{
+      p_chat_type:'channel',p_chat_id:CHANNEL_UUID,p_username:'new_channel'
+    });
+  });
+
+  it('resolves an already-loaded channel without making a Telegram API request',async()=>{
+    const {supabase,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+    await expect(manager.resolveChannel(-101)).resolves.toBe(dialogs.getChat(-101));
+  });
+
+  it('returns the persisted paid-message Stars amount for a channel',()=>{
+    const {supabase,dialogs}=makeBackend();
+    dialogs.getChat(-101).paid_messages_stars=24;
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+    expect(manager.getStarsAmount(-101)).toBe(24);
+  });
+
+  it('treats native HOVIYAT groups as already migrated and rejects channel conversion',async()=>{
+    const {supabase,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+    await expect(manager.migrateChat(-202)).resolves.toBe(202);
+    await expect(manager.migrateChat(-101)).rejects.toThrow('HOVIYAT_EXPECTED_GROUP');
+  });
+
+  it('loads group administration logs through the RLS-enforced HOVIYAT RPC',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+    await expect(manager.getAdminLogs({chatId:-202,limit:50})).resolves.toEqual({items:[]});
+    expect(rpc).toHaveBeenCalledWith('hoviyat_get_chat_admin_logs',{
+      p_chat_type:'group',p_chat_id:GROUP_UUID,p_offset_id:null,p_limit:50,
+      p_search:'',p_flags:{},p_admin_ids:null
+    });
+  });
+
 });

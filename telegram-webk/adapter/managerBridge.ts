@@ -57,7 +57,8 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
     'toggleParticipantsHidden','togglePreHistoryHidden','toggleSignatures','toggleJoinToSend','toggleJoinRequest',
     'toggleForum','toggleAntiSpam','toggleViewForumAsMessages','toggleAutotranslation','setGroupStickerSet',
     'toggleSlowMode','toggleNoForwards','setDiscussionGroup','getGroupsForDiscussion','isPublic',
-    'setBoostsToUnblockRestrictions','hideChatJoinRequest','hideAllChatJoinRequests'
+    'setBoostsToUnblockRestrictions','hideChatJoinRequest','hideAllChatJoinRequests',
+    'checkUsername','getAdminLogs','getStarsAmount','migrateChat','resolveChannel'
   ],
   appReactionsManager:[
     'sendReaction','getAvailableReactions','getActiveAvailableReactions','getAvailableReactionsForPeer',
