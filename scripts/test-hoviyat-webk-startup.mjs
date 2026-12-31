@@ -693,7 +693,7 @@ try {
       errors:(window.__hoviyatRuntimeErrors||[]).slice(-10)
     };
   });
-  if(!editProfileProbe.mounted||!editProfileProbe.firstName||!editProfileProbe.bio||editProfileProbe.errors.length) {
+  if(!editProfileProbe.mounted||!editProfileProbe.firstName||!editProfileProbe.lastName||!editProfileProbe.bio||editProfileProbe.errors.length) {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-edit-profile-form-failure.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('Edit Profile form mounted with missing fields or runtime errors. '+JSON.stringify(editProfileProbe));
   }
