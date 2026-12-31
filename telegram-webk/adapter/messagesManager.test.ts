@@ -818,6 +818,26 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_messages_v2',expect.anything());
   });
 
+  it('preserves the native saveMessage/saveMessages cache contract without writing to Saved Messages',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const loaded=await manager.getHistory({peerId:42,limit:20});
+    const message=manager.getMessageByPeer(42,loaded.history[0])!;
+    const savedMessage=manager.saveMessage(message,{isOutgoing:true});
+    expect(savedMessage).toBe(message);
+    expect(savedMessage.pFlags.out).toBe(true);
+    expect(savedMessage.pFlags.is_outgoing).toBe(true);
+    expect(manager.getMessageByPeer(42,100)).toBe(message);
+
+    const list=[message];
+    const savedList=manager.saveMessages(list,{isScheduled:true});
+    expect(savedList).toBe(list);
+    expect(savedList[0]).toBe(message);
+    expect(message.pFlags.is_scheduled).toBe(true);
+    expect(rpc).not.toHaveBeenCalledWith('save_message',expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith('get_saved_messages',expect.anything());
+  });
+
   it('saves an existing private message through the ownership-checked Saved Messages RPC',async()=>{
     const {client,rpc}=makeBackend();
     const users=new HoviyatUsersManager(client);
@@ -828,7 +848,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     await manager.getHistory({peerId:42,limit:20});
     const source=manager.getMessageByPeer(42,100)!;
 
-    await manager.saveMessage(source,'important');
+    await manager.addToSavedMessages(source,'important');
 
     expect(rpc).toHaveBeenCalledWith('save_message',{
       p_source_type:'private',p_source_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_note:'important'
