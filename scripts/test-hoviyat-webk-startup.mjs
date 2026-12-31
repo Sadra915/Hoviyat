@@ -609,8 +609,38 @@ try {
 
   // Exercise the real Settings overflow -> Edit Account route. A resolved
   // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
-  const settingsMore=page.locator('.settings-container [aria-label="MultiAccount.More"]').last();
-  await settingsMore.waitFor({state:'visible',timeout:10000});
+  const settingsMore=page.locator('[aria-label="MultiAccount.More"]').last();
+  const afterPrivacyBack=await page.evaluate(()=>({
+    headers:[...document.querySelectorAll('.sidebar-header')].map((element:any)=>({
+      classes:element.className,
+      text:(element.innerText||'').trim().slice(0,240),
+      buttons:[...element.querySelectorAll('button')].map((button:any)=>({
+        aria:button.getAttribute('aria-label'),
+        title:button.getAttribute('title'),
+        className:button.className,
+        visible:!!(button.offsetWidth||button.offsetHeight||button.getClientRects().length)
+      }))
+    })),
+    settings:[...document.querySelectorAll('.settings-container')].map((element:any)=>({
+      classes:element.className,
+      visible:!!(element.offsetWidth||element.offsetHeight||element.getClientRects().length),
+      rect:(()=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()
+    })),
+    multiAccount:[...document.querySelectorAll('[aria-label*="MultiAccount"]')].map((element:any)=>({
+      aria:element.getAttribute('aria-label'),
+      className:element.className,
+      visible:!!(element.offsetWidth||element.offsetHeight||element.getClientRects().length)
+    })),
+    privacyNavigation:Boolean(document.querySelector('.privacy-navigation-container')),
+    bodyText:(document.body.innerText||'').slice(0,2500)
+  }));
+  console.log('[HOVIYAT] Settings parent-tab navigation after Privacy:',JSON.stringify(afterPrivacyBack));
+  try {
+    await settingsMore.waitFor({state:'visible',timeout:10000});
+  } catch(error) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-edit-profile-more-button-missing.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('Privacy sub-tab closed but the Settings Edit Account overflow is still missing. '+JSON.stringify(afterPrivacyBack)+'\\n'+(error?.message||String(error)));
+  }
   await settingsMore.click({timeout:8000});
   const settingsMenu=page.locator('.btn-menu.active').last();
   await settingsMenu.waitFor({state:'visible',timeout:8000});
