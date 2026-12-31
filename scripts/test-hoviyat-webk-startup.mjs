@@ -609,7 +609,7 @@ try {
 
   // Exercise the real Settings overflow -> Edit Account route. A resolved
   // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
-  const settingsMore=page.locator('[aria-label="MultiAccount.More"]').last();
+  const settingsMore=page.locator('.settings-container .btn-menu-toggle').last();
   const afterPrivacyBack=await page.evaluate(()=>({
     headers:[...document.querySelectorAll('.sidebar-header')].map((element:any)=>({
       classes:element.className,
