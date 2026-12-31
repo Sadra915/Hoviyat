@@ -312,6 +312,39 @@ export class HoviyatProfileManager {
     }
     if(profileError) throw profileError;
     if(!profile||Number((profile as any).peer_id)!==id) {
+      // The signed-in user's own profile is already available through the
+      // authenticated get_hoviyat_peer_users path. A missing full-profile view
+      // row must not leave the Edit Profile tab permanently blank for that user.
+      // This fallback is strictly self-only; other users still fail closed.
+      const self=await this.users.getSelf().catch(()=>undefined);
+      if(self&&Number(self.id)===id&&Boolean((self as any).pFlags?.self)) {
+        const firstName=String((self as any).first_name||'');
+        const lastName=String((self as any).last_name||'');
+        const status=(self as any).status;
+        const fallback:any={
+          _:'userFull',
+          id,
+          pFlags:{blocked:undefined},
+          about:String((self as any).hoviyat_bio||''),
+          settings:{_:'peerSettings',pFlags:{}},
+          notify_settings:{_:'peerNotifySettings',pFlags:{}},
+          common_chats_count:0,
+          hoviyat_profile:{
+            username:String((self as any).username||''),
+            display_name:[firstName,lastName].filter(Boolean).join(' '),
+            photo_url:String((self as any).hoviyat_photo_url||''),
+            verified:Boolean((self as any).pFlags?.verified),
+            online:status?._==='userStatusOnline',
+            last_seen_at:status?._==='userStatusOffline'&&Number(status.was_online)>0
+              ? new Date(Number(status.was_online)*1000).toISOString()
+              : null,
+            is_contact:Boolean((self as any).pFlags?.contact),
+            is_self:true
+          }
+        };
+        this.fullProfiles.set(id,fallback);
+        return fallback;
+      }
       throw new Error('HOVIYAT_PROFILE_NOT_AVAILABLE');
     }
 
