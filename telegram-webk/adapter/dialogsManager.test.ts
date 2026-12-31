@@ -50,6 +50,12 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(internals.loaded).toBe(true);
   });
 
+  it('never exposes legacy is_forum flags as topic-capable HOVIYAT groups',()=>{
+    const internals=manager as any;
+    internals.chats.set(202,{_:'chat',id:202,pFlags:{forum:true}});
+    expect(manager.isForum(202)).toBe(false);
+  });
+
   it('treats the current user peer as a first-class Saved Messages conversation',()=>{
     const internals=manager as any;
     internals.currentUid='self-uuid';
