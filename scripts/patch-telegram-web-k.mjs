@@ -1746,6 +1746,45 @@ patch('src/components/sidebarLeft/tabs/settings.tsx', 'add the official HOVIYAT 
   return source;
 });
 
+patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visible when the native Telegram Story feed is empty', (source) => {
+  const importMarker = "import createStyleRule from '@helpers/dom/createStyleRule';";
+  if(!source.includes(importMarker)) throw new Error('Stories list import anchor changed upstream.');
+  if(!source.includes("import {openHoviyatStoriesCenter}")) {
+    source=source.replace(importMarker,importMarker+"\nimport {openHoviyatStoriesCenter} from '@/hoviyat/storiesUi';");
+  }
+
+  const returnMarker = [
+    "  return (",
+    "    <>",
+    "      {stories.ready && r}",
+    "    </>",
+    "  );"
+  ].join('\\n');
+  if(!source.includes(returnMarker)) throw new Error('Stories list return anchor changed upstream.');
+  const replacement = [
+    "  return (",
+    "    <>",
+    "      {stories.ready && r}",
+    "      {stories.ready && import.meta.env.VITE_HOVIYAT_MODE === 'true' &&",
+    "        <button",
+    "          type=\"button\"",
+    "          class=\"hoviyat-stories-center-shortcut\"",
+    "          onClick={() => { void openHoviyatStoriesCenter().catch(error => console.error('[HOVIYAT] Stories:', error)); }}",
+    "          style={{display:'block',margin:'4px 12px 10px',padding:'8px 12px',border:'1px solid #ffffff24',borderRadius:'12px',background:'#242b37',color:'#ffffff',cursor:'pointer',font:'inherit'}}",
+    "        >",
+    "          استوری‌های هویت",
+    "        </button>",
+    "      }",
+    "    </>",
+    "  );"
+  ].join('\\n');
+  source=source.replace(returnMarker,replacement);
+  if(!source.includes('openHoviyatStoriesCenter()')||!source.includes('hoviyat-stories-center-shortcut')) {
+    throw new Error('HOVIYAT Stories home shortcut was not installed.');
+  }
+  return source;
+});
+
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the HOVIYAT Stories center in original Web K Settings', (source) => {
   const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
   if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
