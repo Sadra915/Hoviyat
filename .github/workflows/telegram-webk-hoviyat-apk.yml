@@ -1,0 +1,17 @@
+# Retired: the canonical Web K Android package is now built by build-apk.yml.
+# Kept for historical workflow links only; do not allow duplicate APKs from this file.
+name: Retired duplicate Telegram Web K Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retired:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Prevent duplicate APK build
+        run: echo "Disabled. Use the canonical Build Hoviyat Android APK workflow."
