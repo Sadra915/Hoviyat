@@ -170,7 +170,7 @@ export class HoviyatMessagesManager {
         type:String(row.message_type||'text'),
         sender_id:String(row.sender_id||info.entityUuid),
         reply_to:null as string|null,
-        reactions:row.waveform?{}:{},
+        reactions:{},
         waveform:row.waveform||[]
       })) as unknown as HoviyatMessageRow[];
       return {kind:'saved',conversationKey:info.entityUuid,rows};
