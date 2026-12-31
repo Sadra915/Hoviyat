@@ -525,6 +525,19 @@ try {
     throw new Error('A startup failure overlay remained mounted after ui-mounted. '+JSON.stringify(postMountOverlayProbe));
   }
 
+  // The upstream Story feed is intentionally empty without Telegram's MTProto
+  // backend. HOVIYAT exposes its real Supabase-powered Stories Center from this
+  // rail, so verify that users still have a visible working Stories entry point.
+  const storyShortcut=page.locator('.hoviyat-stories-center-shortcut');
+  await storyShortcut.waitFor({state:'visible',timeout:10000});
+  await storyShortcut.click({timeout:8000});
+  const storiesCenter=page.locator('#hoviyat-stories-center');
+  await storiesCenter.waitFor({state:'visible',timeout:8000});
+  await storiesCenter.locator('.hoviyat-story-composer textarea').waitFor({state:'visible',timeout:8000});
+  console.log('[HOVIYAT] Home Story rail -> Supabase Stories Center interaction passed.');
+  await storiesCenter.locator('header button').first().click({timeout:8000});
+  await storiesCenter.waitFor({state:'detached',timeout:8000});
+
   // Exercise the real primary menu -> Settings -> Privacy & Security path.
   // This is the interaction reported to fail on the user's device.
   const toolsButton=page.locator('#column-left .sidebar-tools-button.is-visible').first();
