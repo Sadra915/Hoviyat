@@ -94,6 +94,14 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     expect(recentStateMock.dispatch).toHaveBeenLastCalledWith('pushToState',['recentSearch',[]]);
   });
 
+  it('splits the stored display name into editable first-name and last-name fields',async()=>{
+    const {client}=makeClient();
+    const manager=new HoviyatUsersManager(client);
+    const self=await manager.getSelf();
+    expect(self.first_name).toBe('Self');
+    expect(self.last_name).toBe('Test');
+  });
+
   it('caps recent peer lists at twenty unique entries',async()=>{
     recentStateMock.state.recentSearch=Array.from({length:20},(_,index)=>index+1);
     const {client}=makeClient();
