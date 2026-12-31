@@ -169,6 +169,7 @@ assert.ok(rtmpCallsPatch.slice(rtmpConstruct,rtmpWorkerBinding).includes("if(imp
 
 assert.ok(authGateSource.includes("'phone-auth',180000")&&authGateSource.includes("'device-session-sync',12000")&&authGateSource.includes("'login-event',12000"),'phone authentication and each critical session bootstrap dependency must have bounded timeouts');
 assert.ok(authGateSource.includes('showHoviyatPhoneAuthScreen')&&authGateSource.includes("action:'signup'")&&authGateSource.includes('signInWithPassword'),'fresh HOVIYAT sessions must use the phone/password signup or login screen, never silent device-account provisioning');
+assert.ok(authGateSource.includes('hasPhoneLoginIdentifier')&&authGateSource.includes("rpc('get_my_phone_login_identifier')"),'legacy silent-device sessions without a phone-login identifier must be routed to the phone registration/login screen');
 assert.ok(!authGateSource.includes('ensureSilentDeviceIdentity'),'fresh users must not bypass the phone registration screen through silent device identity creation');
 assert.ok(index.includes("markHoviyatStage('auth-flow-mounted')")&&index.includes("markHoviyatStage('ui-mounted')"),'auth fallback and actual messenger UI mount must have distinct startup stages');
 assert.ok(read('index.html').includes('hoviyat-startup-loading')&&read('index.html').includes('hoviyat-startup-stage'),'startup must show a visible HOVIYAT loading state with the current boot stage, not only a blank gradient');
