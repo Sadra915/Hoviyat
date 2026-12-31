@@ -15,6 +15,7 @@ const index=read('src/index.ts');
 const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
 const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
+const authFunction=repoRead('supabase/functions/hoviyat-auth/index.ts');
 
 const repoRead = file => {
   const primary = path.resolve(process.cwd(),file);
@@ -317,6 +318,9 @@ assert.ok(bundledLogo.includes('#f47721')&&bundledLogo.includes('>ه</text>'),'b
 assert.ok(authGate.includes('record_hoviyat_login_event'),'login must create the HOVIYAT system event');
 assert.ok(authGate.includes("functions.invoke('hoviyat-auth'")&&authGate.includes("action:'signup'"),'first-run registration must use the HOVIYAT phone/password signup endpoint');
 assert.ok(authGate.includes('showHoviyatPhoneAuthScreen')&&authGate.includes('signInWithPassword'),'fresh users must see phone/password signup or login rather than bypassing registration');
+assert.ok(authGate.includes("showHoviyatPhoneAuthScreen('link')")&&authGate.includes("action:'link_device'"),'legacy device sessions must be upgraded in place instead of replaced by a second account');
+assert.ok(authFunction.includes('authClient.auth.getUser(accessToken)')&&authFunction.includes('hoviyat_identity_mode !== "device"')&&authFunction.includes('admin.auth.admin.updateUserById'),'phone linking must validate the current device session and upgrade the same Auth user');
+assert.ok(authFunction.includes('service_bind_hoviyat_phone_login_identifier')&&authFunction.includes('linked_existing_account: true'),'device-account linking must bind the phone and return a session for the original account');
 assert.ok(authGate.includes('sync_hoviyat_device_session'),'an authenticated phone/password account must register its device session');
 assert.ok(!authGate.includes("functions.invoke('hoviyat-device-auth'"),'silent device-account bootstrap must not bypass the required phone registration/login screen');
 assert.ok(!authGate.includes('verifyOtp'),'phone login must not claim OTP verification when no SMS provider is configured');
