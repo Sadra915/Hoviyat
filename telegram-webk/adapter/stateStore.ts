@@ -35,7 +35,7 @@ let loadedForUid:string|undefined;
 let loading:Promise<State>|undefined;
 
 const persistedKeys=new Set([
-  'settings','pinnedOrders','filtersArr','recentSearch','recentlyClosedChats',
+  'settings','pinnedOrders','filtersArr','recentSearch','recentlyClosedChats','unreadMarks',
   'hiddenPinnedMessages','closedReplyKeyboards','droppedForceReplies',
   'hideChatJoinRequests','confirmedWebViews','confirmedGames',
   'hiddenSimilarChannels','birthdayContactsDismissedDayKey',
