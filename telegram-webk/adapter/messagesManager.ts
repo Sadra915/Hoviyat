@@ -738,7 +738,7 @@ export class HoviyatMessagesManager {
     const before=Number(options?.offsetId)>0 && Number(options?.addOffset)<=0
       ? await this.getBeforeTimestamp(peerId,Number(options.offsetId))
       : undefined;
-    const threadId=Number(options?.threadId||options?.thread_or_saved_id||0)||undefined;
+    const threadId=Number(options?.threadId||options?.threadOrSavedId||options?.thread_or_saved_id||0)||undefined;
     const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before,threadId);
     await this.ensureRealtimeSubscription(peerId,kind,conversationKey);
     const info=this.requireConversation(peerId);
@@ -1183,8 +1183,7 @@ export class HoviyatMessagesManager {
     const folderId=Number(options?.folderId??options?.filterId??0);
     const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
     const query=String(options?.query||'').trim();
-    if(folderId<0||Number(options?.filterType)===1) {
-      if(folderId>=0) throw new Error('HOVIYAT_FORUM_PEER_REQUIRED');
+    if(folderId<0&&this.dialogs.isForum(folderId)) {
       const all=await this.dialogs.getForumTopics(folderId);
       let topics=all.filter((topic:any)=>!topic.pFlags?.hidden);
       if(query) {
