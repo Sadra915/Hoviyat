@@ -732,7 +732,7 @@ patch('src/components/chat/contextMenu.ts', 'add native HOVIYAT Save to Saved Me
       text: 'Forward',`;
   if(!source.includes(marker)) throw new Error('Native message context-menu Forward action anchor changed upstream.');
   const savedAction = `    }, {
-      icon: 'saved',
+      icon: 'savedmessages',
       text: 'Save',
       onClick: () => (this.managers.appMessagesManager as any).saveMessage(this.message),
       verify: () => import.meta.env.VITE_HOVIYAT_MODE === 'true' &&
