@@ -190,6 +190,29 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     expect(manager.canBoostsLiftRestriction(-202,'send_messages')).toBe(false);
   });
 
+  it('rejects forum creation before creating a partial group without topic support',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+
+    await expect(manager.createChannel({
+      title:'Unsupported Forum',megagroup:true,broadcast:false,forum:true
+    })).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
+    expect(rpc).not.toHaveBeenCalledWith('create_group',expect.anything());
+  });
+
+  it('fails closed when enabling forum topics and allows disabling legacy forum flags',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+
+    await expect(manager.toggleForum(-202,true)).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
+    await expect(manager.toggleViewForumAsMessages(-202,true)).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
+    await manager.toggleForum(-202,false);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_update_chat_settings',{
+      p_chat_type:'group',p_chat_id:GROUP_UUID,
+      p_settings:{is_forum:false,view_forum_as_messages:false}
+    });
+  });
+
   it('does not silently accept unsupported guard-bot automation',async()=>{
     const {supabase,dialogs}=makeBackend();
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
