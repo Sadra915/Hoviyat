@@ -15,7 +15,6 @@ const index=read('src/index.ts');
 const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
 const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
-const authFunction=repoRead('supabase/functions/hoviyat-auth/index.ts');
 
 const repoRead = file => {
   const primary = path.resolve(process.cwd(),file);
@@ -29,6 +28,7 @@ const repoRead = file => {
   }
   throw new Error('Required HOVIYAT regression source is missing from the current repository and pinned recovery snapshots: '+file);
 };
+const authFunction=repoRead('supabase/functions/hoviyat-auth/index.ts');
 const legacyGroups=repoRead('archive/legacy-root-pwa/js/groups.js');
 const legacyChannels=repoRead('archive/legacy-root-pwa/js/channels.js');
 const legacyApp=repoRead('archive/legacy-root-pwa/js/app.js');
