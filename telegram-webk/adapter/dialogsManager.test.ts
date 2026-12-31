@@ -1,8 +1,8 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
-const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>}}));
+const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>},dispatchState:vi.fn(async()=>undefined)}));
 const dialogEvents=vi.hoisted(()=>({dispatchEvent:vi.fn()}));
-vi.mock('./stateStore',()=>({readHoviyatState:()=>backend.state}));
+vi.mock('./stateStore',()=>({readHoviyatState:()=>backend.state,dispatchHoviyatStateManager:backend.dispatchState}));
 vi.mock('@lib/rootScope',()=>({default:{dispatchEvent:dialogEvents.dispatchEvent}}));
 
 import {HoviyatDialogsManager} from './dialogsManager';
@@ -11,6 +11,7 @@ describe('HOVIYAT dialog folders and pin order',()=>{
   let manager:HoviyatDialogsManager;
   beforeEach(()=>{
     dialogEvents.dispatchEvent.mockClear();
+    backend.dispatchState.mockClear();
     backend.state={
       filtersArr:[{
         _:'dialogFilter',id:2,localId:2,
@@ -48,6 +49,32 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(dialogEvents.dispatchEvent).toHaveBeenCalledWith('dialogs_multiupdate',expectedUpdates);
     expect(expectedUpdates.length).toBeGreaterThan(0);
     expect(internals.loaded).toBe(true);
+  });
+
+  it('persists and broadcasts an account-scoped manual unread marker',async()=>{
+    const dialog=manager.getDialogOnly(42)!;
+
+    await manager.setManualUnreadMark(42,true);
+
+    expect(backend.dispatchState).toHaveBeenCalledWith('setByKey',[
+      'unreadMarks',{42:true}
+    ]);
+    expect(manager.getDialogOnly(42)?.pFlags.unread_mark).toBe(true);
+    expect(dialogEvents.dispatchEvent).toHaveBeenCalledWith('dialog_unread',{
+      peerId:42,dialog:expect.objectContaining({pFlags:{unread_mark:true}})
+    });
+    expect(manager.isDialogMember(42)).toBe(true);
+  });
+
+  it('clears only the requested manual unread marker and restores stored flags after reload',async()=>{
+    backend.state.unreadMarks={42:true,-7:true};
+    const internals=manager as any;
+    expect(internals.dialogUnreadFlags(42)).toEqual({unread_mark:true});
+    await manager.setManualUnreadMark(42,false);
+    expect(backend.dispatchState).toHaveBeenCalledWith('setByKey',[
+      'unreadMarks',{'-7':true}
+    ]);
+    expect(manager.getDialogOnly(42)?.pFlags.unread_mark).toBeUndefined();
   });
 
   it('never exposes legacy is_forum flags as topic-capable HOVIYAT groups',()=>{
