@@ -492,6 +492,23 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(dialogs.setManualUnreadMark).not.toHaveBeenCalled();
   });
 
+  it('returns only rich content already attached to HOVIYAT messages and refreshes from real history',async()=>{
+    const {client,setMessageBody}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    const loaded=await manager.getHistory({peerId:42,limit:20});
+    const message=manager.getMessageByPeer(42,loaded.history[0]);
+
+    await expect(manager.getRichMessage(42,100)).resolves.toBeUndefined();
+    message.rich_message={_:'richMessage',text:'real cached rich content'};
+    await expect(manager.getRichMessage(42,100)).resolves.toEqual({
+      _:'richMessage',text:'real cached rich content'
+    });
+
+    setMessageBody('Plain text after reload');
+    await expect(manager.refreshRichMessage(42,100)).resolves.toBeUndefined();
+    expect(manager.getMessageByPeer(42,100)?.message).toBe('Plain text after reload');
+  });
+
   it('reloads a real message from Supabase and resolves loaded reply targets',async()=>{
     const {client,rpc,setMessageBody}=makeBackend();
     const users=new HoviyatUsersManager(client);
