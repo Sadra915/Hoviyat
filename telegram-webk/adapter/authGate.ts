@@ -158,7 +158,28 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
         root.remove();resolve();
       }catch(error){
         console.error('[HOVIYAT_PHONE_AUTH_FAILED]',error);
-        status.textContent=error instanceof Error?error.message:'ورود یا ثبت‌نام انجام نشد. دوباره تلاش کن.';
+        let message=error instanceof Error?error.message:'ورود یا ثبت‌نام انجام نشد. دوباره تلاش کن.';
+        let responsePayload:any;
+        const context=(error as any)?.context;
+        if(context&&typeof context.clone==='function') {
+          try { responsePayload=await context.clone().json(); } catch {}
+        }
+        const code=String(responsePayload?.error||responsePayload?.code||'');
+        const serverMessage=typeof responsePayload?.message==='string'?responsePayload.message:'';
+        if(mode==='signup'&&Number(context?.status||0)===409) {
+          mode='login';
+          renderMode();
+          message=serverMessage||'ثبت‌نام با این شماره انجام نشد؛ ممکن است قبلاً حساب ساخته باشی. حالت ورود فعال شد؛ با همین شماره و رمز عبورت وارد شو.';
+        } else if(serverMessage) {
+          message=serverMessage;
+        } else if(code==='SIGNUP_RATE_LIMITED') {
+          message='تعداد تلاش‌های ثبت‌نام زیاد شده؛ کمی بعد دوباره امتحان کن.';
+        } else if(code==='AUTH_SERVICE_CONFIGURATION_MISSING'||code==='RATE_LIMIT_SERVICE_UNAVAILABLE'||code==='SIGNUP_RATE_CHECK_UNAVAILABLE') {
+          message='سرویس ثبت‌نام موقتاً در دسترس نیست. کمی بعد دوباره تلاش کن.';
+        } else if(context?.status) {
+          message='درخواست ورود/ثبت‌نام با خطای سرور ('+context.status+') رد شد. جزئیات فنی در گزارش ثبت شده است.';
+        }
+        status.textContent=message;
       }finally{
         submit.disabled=false;submit.style.opacity='1';
       }
