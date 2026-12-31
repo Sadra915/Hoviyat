@@ -613,7 +613,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
     "      }, () => {",
     "        // swallow cancellation/upload errors so Promise.race below doesn't reject the whole save",
     "      }));"
-  ].join('\\n');
+  ].join('\n');
   const hoviyatAvatarSaveBlock = [
     "      const {file: fileFn, video: videoFn, videoStartTs, fileBlob, videoBlob} = editPeer.uploadAvatar;",
     "      if(isHoviyatMode) {",
@@ -638,7 +638,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
     "          // swallow cancellation/upload errors so Promise.race below doesn't reject the whole save",
     "        }));",
     "      }"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(avatarSaveBlock)) throw new Error('Edit Profile avatar upload block changed upstream.');
   source=source.replace(avatarSaveBlock,hoviyatAvatarSaveBlock);
 
@@ -658,7 +658,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
 
   const promiseMarker='    const promises: Promise<any>[] = [];';
   if(!source.includes(promiseMarker)) throw new Error('Edit Profile save promises marker changed upstream.');
-  source=source.replace(promiseMarker,promiseMarker+'\n    let profileSaved = false;');
+  source=source.replace(promiseMarker,promiseMarker+'\n    let profileSaved = false;\n    let photoUploadFailed = false;');
 
   const closeMarker='    ).then(() => {\n      tab.close();\n    }, (err: ApiError) => {';
   if(!source.includes(closeMarker)) throw new Error('Edit Profile profile-save success marker changed upstream.');
