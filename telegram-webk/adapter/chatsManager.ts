@@ -241,9 +241,9 @@ export class HoviyatChatsManager {
     const about=String(options?.about||'');
     if(!title) throw new Error('HOVIYAT_CHANNEL_TITLE_REQUIRED');
     if(options?.megagroup||options?.broadcast===false) {
-      if(options?.forum) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
       const created=await this.createChat(title,[]);
       if(about) await this.editAbout(-created.chatId,about);
+      if(options?.forum) await this.toggleForum(-created.chatId,true);
       return created.chatId;
     }
     const {data:auth,error:authError}=await this.supabase.auth.getUser();
@@ -586,15 +586,22 @@ export class HoviyatChatsManager {
     await this.updateSettings(chatId,{join_approval:enabled});
   }
   async toggleForum(chatId:unknown,enabled:boolean):Promise<void> {
-    if(enabled) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
-    await this.updateSettings(chatId,{is_forum:false,view_forum_as_messages:false});
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='group') throw new Error('HOVIYAT_FORUM_GROUP_REQUIRED');
+    const {data,error}=await this.supabase.rpc('hoviyat_enable_forum',{
+      p_group_id:ctx.chatId,p_enabled:Boolean(enabled)
+    });
+    if(error) throw error;
+    if(Boolean(data)!==Boolean(enabled)) throw new Error('HOVIYAT_FORUM_STATE_MISMATCH');
+    await this.refresh();
   }
   async toggleAntiSpam(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{anti_spam_enabled:enabled});
   }
   async toggleViewForumAsMessages(chatId:unknown,enabled:boolean):Promise<void> {
-    if(enabled) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
-    await this.updateSettings(chatId,{view_forum_as_messages:false});
+    const ctx=this.context(chatId);
+    if(ctx.chatType!=='group'||!this.dialogs.isForum(ctx.peerId)) throw new Error('HOVIYAT_FORUM_NOT_ENABLED');
+    await this.updateSettings(chatId,{view_forum_as_messages:Boolean(enabled)});
   }
   async toggleAutotranslation(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{autotranslation_enabled:enabled});
