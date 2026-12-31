@@ -2140,10 +2140,10 @@ patch('src/lib/chatBackgroundStore.ts', 'resolve HOVIYAT private Storage wallpap
   return source.replace(marker,replacement);
 });
 
-patch('src/scss/partials/_ripple.scss', 'prevent the sidebar ripple overlay from intercepting nested button clicks', (source) => {
+patch('src/scss/partials/_ripple.scss', 'prevent sidebar ripple overlays from intercepting nested button clicks', (source) => {
   const marker = '.c-ripple {';
   if(!source.includes(marker)) throw new Error('Ripple stylesheet anchor changed upstream.');
-  const rule = `.sidebar-content > .c-ripple {
+  const rule = `.sidebar-content .c-ripple {
   // A ripple is purely decorative; the overlay must not sit above nested rail controls.
   pointer-events: none;
 }
