@@ -1262,7 +1262,7 @@ export class HoviyatMessagesManager {
   }
 
   async readTopics(options:{peerId:number;topicIds:number[]}):Promise<void> {
-    await Promise.all((options.topicIds||[]).map(async topicId=>{
+    await Promise.all((options.topicIds||[]).map((topicId):Promise<void>=>{
       try {
         const topic=await this.dialogs.getForumTopicOrReload(options.peerId,Number(topicId));
         if(!topic||!Number(topic.unread_count||0)) return;
