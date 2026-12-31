@@ -297,6 +297,46 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
   });
 
+  it('keeps the selected reply target when scheduling a private text message',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+
+    await manager.sendText({
+      peerId:42,text:'Reply later',
+      replyToMsgId:100,
+      scheduleDate:Math.floor(Date.now()/1000)+3600
+    });
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_schedule_message',{
+      p_peer_id:42,p_body:'Reply later',p_reply_to:MESSAGE_UUID,
+      p_schedule_at:expect.any(String)
+    });
+  });
+
+  it('keeps the selected reply target when sending a private text message immediately',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+    await manager.getHistory({peerId:42,limit:20});
+
+    await manager.sendText({peerId:42,text:'Reply now',replyToMsgId:100});
+
+    expect(rpc).toHaveBeenCalledWith('send_chat_message',{
+      p_chat_id:'chat-uuid-1',p_type:'text',p_body:'Reply now',
+      p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:MESSAGE_UUID
+    });
+  });
+
+  it('refuses to silently drop an unloaded text reply target',async()=>{
+    const {client,rpc}=makeBackend();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
+
+    await expect(manager.sendText({
+      peerId:42,text:'Must not lose reply',replyToMsgId:999
+    })).rejects.toThrow('HOVIYAT_REPLY_MESSAGE_NOT_LOADED');
+    expect(rpc).not.toHaveBeenCalledWith('send_chat_message',expect.anything());
+  });
+
   it('uploads and queues a private scheduled image, then exposes its private media descriptor in scheduled history',async()=>{
     const {client,rpc,storageUploads}=makeBackend();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),makeDialogs());
