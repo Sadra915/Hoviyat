@@ -193,6 +193,7 @@ function makeDialogs(kind:'user'|'group'|'channel'='user') {
     fillConversations:vi.fn(async()=>undefined),
     refreshFromSupabase:vi.fn(async()=>undefined),
     getDialogOnly:vi.fn(()=>undefined),
+    setManualUnreadMark:vi.fn(async()=>undefined),
     getConversationInfo:vi.fn((peerId:number)=>peerId===42
       ? {kind:'user' as const,entityUuid:OTHER_UUID}
       : peerId===-42?{kind,entityUuid:OTHER_UUID}:undefined)
@@ -455,6 +456,40 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
     });
+  });
+
+  it('marks a private dialog unread without changing its server unread count',async()=>{
+    const {client,rpc}=makeBackend();
+    const dialogs=makeDialogs();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+
+    await manager.markDialogUnread({peerId:42,read:false});
+
+    expect(dialogs.setManualUnreadMark).toHaveBeenCalledWith(42,true);
+    expect(rpc).not.toHaveBeenCalledWith('mark_chat_read',expect.anything());
+    expect(manager.isDialogUnread({unread_count:0,pFlags:{unread_mark:true}})).toBe(true);
+    expect(manager.getDialogUnreadCount({unread_count:0,pFlags:{unread_mark:true}})).toBe(0);
+  });
+
+  it('marks a private dialog read through the real read RPC and clears its manual unread flag',async()=>{
+    const {client,rpc}=makeBackend();
+    const dialogs=makeDialogs();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+
+    await manager.markDialogUnread({peerId:42,read:true});
+
+    expect(rpc).toHaveBeenCalledWith('mark_chat_read',{p_chat_id:'chat-uuid-1'});
+    expect(dialogs.setManualUnreadMark).toHaveBeenCalledWith(42,false);
+  });
+
+  it('rejects thread-scoped unread marks until Forum Topics exist',async()=>{
+    const {client}=makeBackend();
+    const dialogs=makeDialogs();
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+    await expect(manager.markDialogUnread({
+      peerId:-42,read:false,monoforumThreadId:123
+    })).rejects.toThrow('HOVIYAT_FORUM_OR_SAVED_THREAD_UNREAD_NOT_SUPPORTED');
+    expect(dialogs.setManualUnreadMark).not.toHaveBeenCalled();
   });
 
   it('reloads a real message from Supabase and resolves loaded reply targets',async()=>{
