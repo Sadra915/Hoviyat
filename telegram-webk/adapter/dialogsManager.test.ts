@@ -40,7 +40,7 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     internals.loading=undefined;
     internals.loadFromSupabase=vi.fn(async()=>{internals.loaded=true;});
     const expectedUpdates=manager.getAllDialogs().map(dialog=>[
-      dialog.peerId,{dialog,topics:[]}
+      dialog.peerId,{dialog,topics:[] as any[]}
     ]);
 
     await manager.fillConversations();
