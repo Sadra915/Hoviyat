@@ -394,7 +394,8 @@ export class HoviyatDialogsManager {
     for(const table of [
       'hoviyat_chat_metadata_events','hoviyat_chat_admin_rights',
       'hoviyat_chat_member_restrictions','hoviyat_chat_member_tags',
-      'hoviyat_chat_join_requests','hoviyat_chat_invite_links','hoviyat_chat_memberships'
+      'hoviyat_chat_join_requests','hoviyat_chat_invite_links','hoviyat_chat_memberships',
+      'hoviyat_forum_topics','hoviyat_forum_topic_reads'
     ]) {
       channel.on('postgres_changes',{event:'*',schema:'public',table},scheduleRefresh);
     }
@@ -579,10 +580,13 @@ export class HoviyatDialogsManager {
     const result=await promise;
     return this.processTopics(peerId,result);
   }
-  getForumUnreadCount(peerId:number):{unreadCount:number;unreadUnmutedCount:number} {
+  getForumUnreadCount(peerId:number,ignoreIfAsMessages=false):{count:number;hasUnmuted:boolean}|undefined {
+    if(!this.isForum(peerId)) return undefined;
+    const dialog=this.dialogs.get(Number(peerId));
+    if(ignoreIfAsMessages&&dialog?.pFlags?.view_forum_as_messages) return undefined;
     const topics=[...(this.forumTopicsCacheByPeer.get(Number(peerId))?.topics?.values()||[])];
     const unread=topics.filter((topic:any)=>Number(topic.unread_count||0)>0);
-    return {unreadCount:unread.length,unreadUnmutedCount:unread.length};
+    return {count:unread.length,hasUnmuted:unread.some((topic:any)=>!topic.pFlags?.muted)};
   }
   canManageTopic(topic:any):boolean {
     return this.hasRights(Math.abs(Number(topic?.peerId||0)),'manage_topics');
@@ -701,10 +705,12 @@ export class HoviyatDialogsManager {
   getAllDialogs():Dialog.dialog[] {
     return [...this.dialogs.values()].sort((a,b)=>(b.index_0||0)-(a.index_0||0));
   }
-  async getDialogs(options:{offsetIndex?:number;limit?:number;filterId?:number;skipMigrated?:boolean}):Promise<{dialogs:Dialog.dialog[];count:number;isTopEnd:boolean;isEnd:boolean}>{
+  async getDialogs(options:{offsetIndex?:number;limit?:number;filterId?:number;skipMigrated?:boolean}):Promise<{dialogs:any[];count:number;isTopEnd:boolean;isEnd:boolean}>{
     await this.fillConversations();
+    const filterId=Number(options.filterId??0);
+    if(filterId<0&&this.isForum(filterId)) await this.getForumTopics(filterId);
     const limit=Math.max(1,Math.min(100,options.limit||20));
-    const all=this.getFolderDialogs(options.filterId??0);
+    const all=this.getFolderDialogs(filterId);
     const offsetIndex=options.offsetIndex||0;
     const offset=offsetIndex>0?Math.max(0,all.findIndex(item=>(item.index_0||0)<offsetIndex)) : 0;
     const dialogs=all.slice(offset,offset+limit);
@@ -787,7 +793,7 @@ export class HoviyatDialogsManager {
     return {unreadUnmutedCount:folder.unreadUnmutedPeerIds.size,unreadCount:folder.unreadPeerIds.size,unreadMentionsCount:0};
   }
   getFilterType(filterId:number):number {
-    if(Number(filterId)<0) return 1;
+    if(Number(filterId)<0&&this.isForum(Number(filterId))) return 1;
     if(this.currentSelfPeerId&&Number(filterId)===this.currentSelfPeerId) return 2;
     return 0;
   }
