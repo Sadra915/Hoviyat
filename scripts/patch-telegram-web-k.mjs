@@ -330,33 +330,33 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
     "      })()",
     "    : await I18n.getCacheLangPackAndApply();",
     "  markHoviyatStage('language-ready');"
-  ].join("\\n");
+  ].join("\n");
   source = source.replace(languageReadyMarker, languageReplacement);
 
   const statePropagationMarker = "  await sendAllStatesPromise;";
   if(!source.includes(statePropagationMarker)) throw new Error('HOVIYAT state propagation marker missing.');
-  source = source.replace(statePropagationMarker, statePropagationMarker + "\\n  if(isHoviyatMode) markHoviyatStage('state-propagation-ready');");
+  source = source.replace(statePropagationMarker, statePropagationMarker + "\n  if(isHoviyatMode) markHoviyatStage('state-propagation-ready');");
 
   const timeFormatMarker = "  I18n.setTimeFormat(appSettings.timeFormat);";
   if(!source.includes(timeFormatMarker)) throw new Error('HOVIYAT language format marker missing.');
-  source = source.replace(timeFormatMarker, timeFormatMarker + "\\n  if(isHoviyatMode) markHoviyatStage('language-format-ready');");
+  source = source.replace(timeFormatMarker, timeFormatMarker + "\n  if(isHoviyatMode) markHoviyatStage('language-format-ready');");
 
   const imageCapabilitiesMarker = "  await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;";
   if(!source.includes(imageCapabilitiesMarker)) throw new Error('HOVIYAT image capability marker missing.');
-  source = source.replace(imageCapabilitiesMarker, "  if(!isHoviyatMode) await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;\\n  else markHoviyatStage('image-capabilities-nonblocking');");
+  source = source.replace(imageCapabilitiesMarker, "  if(!isHoviyatMode) await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;\n  else markHoviyatStage('image-capabilities-nonblocking');");
 
   const chatUiModuleMarker = [
     "    const [{bootstrapIm}, shouldAnimate] = await Promise.all([",
     "      import('./pages/bootstrapIm').catch(onStartImportFailed),",
     "      sessionStorage.get('should_animate_main')",
     "    ]);"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(chatUiModuleMarker)) throw new Error('HOVIYAT chat UI module-load marker missing.');
   const chatUiModuleReplacement = [
     "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-loading');",
     chatUiModuleMarker,
     "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-ready');"
-  ].join('\\n');
+  ].join('\n');
   source = source.replace(chatUiModuleMarker, chatUiModuleReplacement);
 
   const authMountMarker = "      openAccount: (accountNumber) => changeAccount(accountNumber)\n    });";
