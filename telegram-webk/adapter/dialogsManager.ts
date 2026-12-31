@@ -49,6 +49,12 @@ export class HoviyatDialogsManager {
     if(this.loading) return this.loading;
     this.loading = this.loadFromSupabase().finally(() => { this.loading = undefined; });
     await this.loading;
+
+    // Web K's first dialog-list preload starts before the HOVIYAT async
+    // Supabase bootstrap completes. Notify the native dialog list after the
+    // initial snapshot has been committed, otherwise the mounted UI can stay
+    // empty even though this manager now contains conversations.
+    rootScope.dispatchEvent('dialogs_multiupdate',[]);
   }
 
   private async resolveIds(kind:'group'|'channel'|'user', uuids:string[]):Promise<Map<string,number>> {
