@@ -334,6 +334,39 @@ try {
 
   console.log('[HOVIYAT] Chromium startup and authenticated profile RPC smoke passed:',JSON.stringify({state,profileProbe}));
 
+  // A mounted shell is not a healthy app: the global startup guard records
+  // uncaught exceptions and unhandled rejections that happen after first paint.
+  // Treat the exact class of failure shown by the in-app warning as a CI failure.
+  await page.waitForTimeout(1500);
+  const postMountRuntimeProbe=await page.evaluate(()=>({
+    runtimeErrors:window.__hoviyatRuntimeErrors||[],
+    bootStage:window.__hoviyatBootStage||'missing',
+    bodyBackground:getComputedStyle(document.body).backgroundColor,
+    htmlBackground:getComputedStyle(document.documentElement).backgroundColor,
+    mainColumns:(()=>{
+      const el=document.getElementById('main-columns');
+      if(!el) return null;
+      const rect=el.getBoundingClientRect();
+      const style=getComputedStyle(el);
+      return {display:style.display,visibility:style.visibility,opacity:style.opacity,
+        width:Math.round(rect.width),height:Math.round(rect.height)};
+    })(),
+    pageChats:(()=>{
+      const el=document.getElementById('page-chats');
+      if(!el) return null;
+      const rect=el.getBoundingClientRect();
+      const style=getComputedStyle(el);
+      return {display:style.display,visibility:style.visibility,
+        width:Math.round(rect.width),height:Math.round(rect.height),
+        text:(el.innerText||'').slice(0,500)};
+    })()
+  }));
+  if(postMountRuntimeProbe.runtimeErrors.length) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-postmount-runtime-error.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT raised an uncaught runtime error after the UI mounted (the same condition that displays the partial-error banner). '+JSON.stringify(postMountRuntimeProbe)+'\\nBrowser errors:\\n'+pageErrors.join('\\n')+'\\nConsole:\\n'+browserConsole.slice(-100).join('\\n')+'\\nFailed requests:\\n'+failedRequests.join('\\n')+'\\nHTTP errors:\\n'+failedResponses.join('\\n'));
+  }
+  console.log('[HOVIYAT] Post-mount runtime and visible-shell probe passed:',JSON.stringify(postMountRuntimeProbe));
+
   const postMountOverlayProbe=await page.evaluate(()=>({
     startupFailurePanel:(()=>{
       const element=document.getElementById('hoviyat-startup-failure');
