@@ -345,19 +345,9 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
   if(!source.includes(imageCapabilitiesMarker)) throw new Error('HOVIYAT image capability marker missing.');
   source = source.replace(imageCapabilitiesMarker, "  if(!isHoviyatMode) await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;\n  else markHoviyatStage('image-capabilities-nonblocking');");
 
-  const chatUiModuleMarker = [
-    "    const [{bootstrapIm}, shouldAnimate] = await Promise.all([",
-    "      import('./pages/bootstrapIm').catch(onStartImportFailed),",
-    "      sessionStorage.get('should_animate_main')",
-    "    ]);"
-  ].join('\n');
+  const chatUiModuleMarker = "    const [{bootstrapIm}, shouldAnimate] = await Promise.all([";
   if(!source.includes(chatUiModuleMarker)) throw new Error('HOVIYAT chat UI module-load marker missing.');
-  const chatUiModuleReplacement = [
-    "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-loading');",
-    chatUiModuleMarker,
-    "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-ready');"
-  ].join('\n');
-  source = source.replace(chatUiModuleMarker, chatUiModuleReplacement);
+  source = source.replace(chatUiModuleMarker, "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-loading');\n" + chatUiModuleMarker);
 
   const authMountMarker = "      openAccount: (accountNumber) => changeAccount(accountNumber)\n    });";
   if(!source.includes(authMountMarker)) throw new Error('HOVIYAT auth mount completion marker missing.');
