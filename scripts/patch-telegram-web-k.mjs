@@ -1759,7 +1759,7 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     "      {stories.ready && r}",
     "    </>",
     "  );"
-  ].join('\\n');
+  ].join('\n');
   if(!source.includes(returnMarker)) throw new Error('Stories list return anchor changed upstream.');
   const replacement = [
     "  return (",
@@ -1777,7 +1777,7 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     "      }",
     "    </>",
     "  );"
-  ].join('\\n');
+  ].join('\n');
   source=source.replace(returnMarker,replacement);
   if(!source.includes('openHoviyatStoriesCenter()')||!source.includes('hoviyat-stories-center-shortcut')) {
     throw new Error('HOVIYAT Stories home shortcut was not installed.');
