@@ -213,7 +213,7 @@ patch('src/lib/lottie/lottieLoader.ts', 'bridge a dedicated HOVIYAT Lottie worke
     `      return;`,
     `    }`,
     `    await apiManagerProxy.registerThreadedWorker({`
-  ].join('\\n');
+  ].join('\n');
   return source.replace(marker, replacement);
 });
 
