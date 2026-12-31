@@ -771,6 +771,9 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const note=manager.getMessageByPeer(17,result.history[0]);
     expect(note?.message).toBe('A private note');
     expect(note?.hoviyat_saved_source_type).toBe('note');
+    expect(note?.hoviyat_saved_source_id).toBe('self');
+    expect(note?.hoviyat_saved_message_id).toBe('00000000-0000-4000-8000-000000000607');
+    expect(note?.peerId).toBe(17);
     expect(rpc).toHaveBeenCalledWith('hoviyat_add_saved_note',{p_body:'A private note'});
 
     await manager.deleteMessages(17,[result.history[0]]);
