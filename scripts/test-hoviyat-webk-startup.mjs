@@ -600,9 +600,16 @@ try {
   }
   console.log('[HOVIYAT] Main menu -> Settings -> Privacy/Security interaction passed:',JSON.stringify(settingsDiagnostics));
 
+  // Return from the Privacy sub-tab to the parent Settings tab before
+  // opening its header overflow. The overflow belongs to Settings, not Privacy.
+  const privacyBack=page.locator('.sidebar-header .sidebar-close-button').last();
+  await privacyBack.waitFor({state:'visible',timeout:8000});
+  await privacyBack.click({timeout:8000});
+  await page.locator('.privacy-navigation-container').waitFor({state:'detached',timeout:8000});
+
   // Exercise the real Settings overflow -> Edit Account route. A resolved
   // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
-  const settingsMore=page.locator('[aria-label="MultiAccount.More"]').last();
+  const settingsMore=page.locator('.settings-container [aria-label="MultiAccount.More"]').last();
   await settingsMore.waitFor({state:'visible',timeout:10000});
   await settingsMore.click({timeout:8000});
   const settingsMenu=page.locator('.btn-menu.active').last();
