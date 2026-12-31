@@ -138,7 +138,7 @@ describe('HOVIYAT native profile manager bridge',()=>{
     await manager.uploadProfilePhoto({fileBlob:blob});
 
     expect(storage.upload).toHaveBeenCalledTimes(1);
-    expect(storage.upload.mock.calls[0][0]).toMatch(new RegExp('^'+uid.replaceAll('-','\\-')+'/'));
+    expect(storage.upload.mock.calls[0][0]).toMatch(new RegExp('^'+uid.replace(/-/g,'\\-')+'/'));
     expect(storage.upload.mock.calls[0][1]).toBe(blob);
     expect(query.update).toHaveBeenCalledWith({photo_url:'https://cdn.example.test/new-avatar.png'});
     expect(users.applySelfProfileFields).toHaveBeenCalledWith({photoUrl:'https://cdn.example.test/new-avatar.png'});
