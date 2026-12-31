@@ -167,9 +167,27 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
         const code=String(responsePayload?.error||responsePayload?.code||'');
         const serverMessage=typeof responsePayload?.message==='string'?responsePayload.message:'';
         if(mode==='signup'&&Number(context?.status||0)===409) {
+          // A deterministic phone alias can already exist after a previous signup
+          // attempt. The Edge Function returns a generic conflict; safely try the
+          // same credentials against Supabase Auth so a legitimate retry can finish.
+          try {
+            const retryPhone=normalizeLoginPhone(phone.input.value);
+            const retryEmail=await phoneLoginEmail(retryPhone);
+            const {error:retryLoginError}=await hoviyatSupabase.auth.signInWithPassword({
+              email:retryEmail,
+              password:password.input.value
+            });
+            if(!retryLoginError) {
+              root.remove();
+              resolve();
+              return;
+            }
+          } catch(retryError) {
+            console.warn('[HOVIYAT_DUPLICATE_SIGNUP_LOGIN_RETRY_FAILED]',retryError);
+          }
           mode='login';
           renderMode();
-          message=serverMessage||'ثبت‌نام با این شماره انجام نشد؛ ممکن است قبلاً حساب ساخته باشی. حالت ورود فعال شد؛ با همین شماره و رمز عبورت وارد شو.';
+          message='این شماره قبلاً حساب هویت دارد. رمز عبور واردشده برای ورود تأیید نشد؛ حالت ورود فعال شد. شماره و رمز صحیح حساب قبلی را وارد کن.';
         } else if(serverMessage) {
           message=serverMessage;
         } else if(code==='SIGNUP_RATE_LIMITED') {
