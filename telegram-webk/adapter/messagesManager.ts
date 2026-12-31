@@ -1314,6 +1314,30 @@ export class HoviyatMessagesManager {
     }
   }
 
+  private async clearManualUnreadMark(peerId:number):Promise<void> {
+    const setter=(this.dialogs as any).setManualUnreadMark;
+    if(typeof setter==='function') await setter.call(this.dialogs,peerId,false);
+  }
+
+  async markDialogUnread(options:any):Promise<void> {
+    const peerId=Number(options?.peerId);
+    if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_DIALOG_PEER');
+    if(options?.monoforumThreadId||options?.threadOrSavedId) {
+      throw new Error('HOVIYAT_FORUM_OR_SAVED_THREAD_UNREAD_NOT_SUPPORTED');
+    }
+    const info=this.requireConversation(peerId);
+    if(info.kind==='system'&&options?.read===false) {
+      const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
+      if(error) throw error;
+    } else if(options?.read) {
+      await this.readHistory({peerId});
+      return;
+    }
+    const setter=(this.dialogs as any).setManualUnreadMark;
+    if(typeof setter!=='function') throw new Error('HOVIYAT_MANUAL_UNREAD_STATE_UNAVAILABLE');
+    await setter.call(this.dialogs,peerId,!Boolean(options?.read));
+  }
+
   async readHistory(options:any):Promise<void> {
     const peerId=Number(options?.peerId);
     const info=this.requireConversation(peerId);
@@ -1323,9 +1347,13 @@ export class HoviyatMessagesManager {
       const dialog=this.dialogs.getDialogOnly(SERVICE_PEER_ID);
       if(dialog) dialog.unread_count=0;
       for(const message of this.messagesByPeer.get(SERVICE_PEER_ID)?.values()||[]) delete message.pFlags.unread;
+      await this.clearManualUnreadMark(peerId);
       return;
     }
-    if(info.kind==='channel'||info.kind==='saved') return;
+    if(info.kind==='channel'||info.kind==='saved') {
+      await this.clearManualUnreadMark(peerId);
+      return;
+    }
     if(info.kind==='user') {
       const chatId=await this.getPrivateChatId(info.entityUuid);
       const {error}=await this.supabase.rpc('mark_chat_read',{p_chat_id:chatId});
@@ -1336,6 +1364,7 @@ export class HoviyatMessagesManager {
       if(error) throw error;
       await this.refreshReadMarkers(peerId);
     }
+    await this.clearManualUnreadMark(peerId);
   }
   async readMessages(peerId:number,_messageIds:number[]):Promise<void> {
     await this.readHistory({peerId});
@@ -1355,7 +1384,7 @@ export class HoviyatMessagesManager {
     }
     return !top?.pFlags?.out&&readMaxId<maxId?readMaxId:0;
   }
-  isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0; }
+  isDialogUnread(dialog:any):boolean { return Number(dialog?.unread_count||0)>0||Boolean(dialog?.pFlags?.unread_mark); }
   getDialogUnreadCount(dialog:any):number { return Number(dialog?.unread_count||0); }
   canEditMessage(message:Message.message):boolean {
     const peerId=Number(message?.peerId);
