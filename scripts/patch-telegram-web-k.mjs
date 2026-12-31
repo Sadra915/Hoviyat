@@ -205,6 +205,12 @@ patch('src/lib/lottie/lottieLoader.ts', 'use one isolated Lottie worker in HOVIY
   return source.replace(marker, replacement);
 });
 
+patch('src/lib/langPack.ts', 'use bundled locale strings for deterministic offline HOVIYAT startup', (source) => {
+  const marker = '  function setLangCode(langCode: string) {';
+  if(!source.includes(marker)) throw new Error('Language-code setter anchor changed upstream.');
+  return source.replace(marker, '  export function setLangCode(langCode: string) {');
+});
+
 patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup diagnostics', (source) => {
   const bootStartMarker = "/* false &&  */document.addEventListener('DOMContentLoaded', async() => {\n  const perf = performance.now();";
   if(!source.includes(bootStartMarker)) throw new Error('DOMContentLoaded startup marker missing.');
@@ -312,7 +318,46 @@ patch('src/index.ts', 'Supabase auth bootstrap with fail-visible HOVIYAT startup
 
   const languageReadyMarker = "  const langPack = await I18n.getCacheLangPackAndApply();";
   if(!source.includes(languageReadyMarker)) throw new Error('HOVIYAT language readiness marker missing.');
-  source = source.replace(languageReadyMarker, languageReadyMarker + "\n  markHoviyatStage('language-ready');");
+  const languageReplacement = [
+    "  markHoviyatStage('language-cache-starting');",
+    "  const langPack = isHoviyatMode",
+    "    ? await (async() => {",
+    "        // Bundled locale strings avoid blocking Android WebView on IndexedDB.",
+    "        const localPack = await I18n.loadLocalLangPack();",
+    "        I18n.setLangCode(localPack.lang_code);",
+    "        I18n.applyLangPack(localPack);",
+    "        return localPack;",
+    "      })()",
+    "    : await I18n.getCacheLangPackAndApply();",
+    "  markHoviyatStage('language-ready');"
+  ].join("\\n");
+  source = source.replace(languageReadyMarker, languageReplacement);
+
+  const statePropagationMarker = "  await sendAllStatesPromise;";
+  if(!source.includes(statePropagationMarker)) throw new Error('HOVIYAT state propagation marker missing.');
+  source = source.replace(statePropagationMarker, statePropagationMarker + "\\n  if(isHoviyatMode) markHoviyatStage('state-propagation-ready');");
+
+  const timeFormatMarker = "  I18n.setTimeFormat(appSettings.timeFormat);";
+  if(!source.includes(timeFormatMarker)) throw new Error('HOVIYAT language format marker missing.');
+  source = source.replace(timeFormatMarker, timeFormatMarker + "\\n  if(isHoviyatMode) markHoviyatStage('language-format-ready');");
+
+  const imageCapabilitiesMarker = "  await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;";
+  if(!source.includes(imageCapabilitiesMarker)) throw new Error('HOVIYAT image capability marker missing.');
+  source = source.replace(imageCapabilitiesMarker, "  if(!isHoviyatMode) await IMAGE_MIME_TYPES_SUPPORTED_PROMISE;\\n  else markHoviyatStage('image-capabilities-nonblocking');");
+
+  const chatUiModuleMarker = [
+    "    const [{bootstrapIm}, shouldAnimate] = await Promise.all([",
+    "      import('./pages/bootstrapIm').catch(onStartImportFailed),",
+    "      sessionStorage.get('should_animate_main')",
+    "    ]);"
+  ].join('\\n');
+  if(!source.includes(chatUiModuleMarker)) throw new Error('HOVIYAT chat UI module-load marker missing.');
+  const chatUiModuleReplacement = [
+    "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-loading');",
+    chatUiModuleMarker,
+    "    if(isHoviyatMode) markHoviyatStage('chat-ui-module-ready');"
+  ].join('\\n');
+  source = source.replace(chatUiModuleMarker, chatUiModuleReplacement);
 
   const authMountMarker = "      openAccount: (accountNumber) => changeAccount(accountNumber)\n    });";
   if(!source.includes(authMountMarker)) throw new Error('HOVIYAT auth mount completion marker missing.');
