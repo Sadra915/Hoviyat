@@ -58,6 +58,131 @@ Deno.serve(async (req: Request) => {
     return reply(400, { error: "INVALID_JSON" });
   }
 
+  if (body.action === "link_device") {
+    try {
+      const authorization = req.headers.get("authorization") || "";
+      const accessToken = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim() || "";
+      if (!accessToken) return reply(401, { error: "AUTH_REQUIRED" });
+
+      const { data: authenticated, error: tokenError } = await authClient.auth.getUser(accessToken);
+      const currentUser = authenticated?.user;
+      if (tokenError || !currentUser) return reply(401, { error: "AUTH_SESSION_INVALID" });
+
+      const currentEmail = String(currentUser.email || "").toLowerCase();
+      const deviceEmail = /^device-[0-9a-f-]{36}@device\.hoviyat\.invalid$/i.test(currentEmail);
+      if (currentUser.app_metadata?.hoviyat_identity_mode !== "device" || !deviceEmail) {
+        return reply(403, { error: "DEVICE_ACCOUNT_LINK_NOT_ALLOWED" });
+      }
+
+      const phone = normalizePhone(body.phone);
+      const password = String(body.password ?? "");
+      const username = String(body.username ?? "").trim().toLowerCase();
+      const displayName = String(body.displayName ?? "").trim();
+
+      if (password.length < 10 || password.length > 128) {
+        return reply(400, { error: "PASSWORD_LENGTH_INVALID", message: "رمز عبور باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه باشد." });
+      }
+      if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+        return reply(400, { error: "USERNAME_INVALID", message: "شناسه باید ۳ تا ۲۰ نویسه و شامل حروف کوچک انگلیسی، عدد یا _ باشد." });
+      }
+      if (displayName.length > 48) return reply(400, { error: "DISPLAY_NAME_TOO_LONG" });
+
+      const forwarded = req.headers.get("cf-connecting-ip")
+        ?? req.headers.get("x-real-ip")
+        ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+        ?? "unknown";
+      const phoneHash = await sha256(phone);
+      const ipHash = await sha256(forwarded.slice(0, 128));
+      const { data: allowed, error: rateError } = await admin.rpc("hoviyat_check_auth_signup_rate", {
+        p_phone_hash: phoneHash,
+        p_ip_hash: ipHash,
+      });
+      if (rateError) return reply(503, { error: "SIGNUP_RATE_CHECK_UNAVAILABLE" });
+      if (allowed !== true) return reply(429, { error: "SIGNUP_RATE_LIMITED", message: "تعداد تلاش‌ها زیاد است؛ کمی بعد دوباره امتحان کن." });
+
+      const { data: usernameOwner, error: usernameError } = await admin.from("profiles")
+        .select("id")
+        .eq("username", username)
+        .neq("id", currentUser.id)
+        .maybeSingle();
+      if (usernameError) return reply(503, { error: "PROFILE_USERNAME_CHECK_UNAVAILABLE" });
+      if (usernameOwner) return reply(409, { error: "USERNAME_ALREADY_TAKEN", message: "این نام کاربری قبلاً انتخاب شده است." });
+
+      // The current device identity stays the same UUID. Bind the phone to that
+      // account before changing its Auth login alias; retries are idempotent.
+      const { error: bindError } = await admin.rpc("service_bind_hoviyat_phone_login_identifier", {
+        p_user_id: currentUser.id,
+        p_phone_e164: phone,
+      });
+      if (bindError) {
+        return reply(409, { error: "PHONE_IDENTIFIER_UNAVAILABLE", message: "این شماره برای حساب دیگری ثبت شده است." });
+      }
+
+      const email = await syntheticEmail(phone);
+      const nextDisplayName = displayName || username;
+      const nextMetadata = {
+        ...(currentUser.user_metadata || {}),
+        username,
+        display_name: nextDisplayName,
+        hoviyat_login_method: "phone_password",
+        hoviyat_phone_is_verified: false,
+      };
+      const nextAppMetadata = {
+        ...(currentUser.app_metadata || {}),
+        hoviyat_identity_mode: "phone_password",
+        hoviyat_phone_login: true,
+      };
+      const { error: updateError } = await admin.auth.admin.updateUserById(currentUser.id, {
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: nextMetadata,
+        app_metadata: nextAppMetadata,
+      });
+      if (updateError) {
+        console.error("HOVIYAT_DEVICE_LINK_AUTH_UPDATE_FAILED", updateError.code || "unknown");
+        return reply(409, { error: "PHONE_LOGIN_ALIAS_UNAVAILABLE", message: "اتصال ورود تلفنی کامل نشد. همان حساب قبلی حفظ شده؛ شماره یا رمز را بررسی کن و دوباره تلاش کن." });
+      }
+
+      const { error: profileError } = await admin.from("profiles")
+        .update({ username, display_name: nextDisplayName })
+        .eq("id", currentUser.id);
+      if (profileError) {
+        // Auth credentials have been upgraded; profile editing can repair this
+        // non-auth field later without creating or replacing the account.
+        console.error("HOVIYAT_DEVICE_LINK_PROFILE_UPDATE_FAILED", profileError.code || "unknown");
+      }
+
+      const { data: signedIn, error: signInError } = await authClient.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (signInError || !signedIn.session) {
+        return reply(503, { error: "PHONE_LINK_SESSION_FAILED", message: "حساب قبلی به ورود تلفنی متصل شد؛ دوباره با همین شماره و رمز وارد شو." });
+      }
+
+      return reply(200, {
+        ok: true,
+        linked_existing_account: true,
+        access_token: signedIn.session.access_token,
+        refresh_token: signedIn.session.refresh_token,
+        expires_at: signedIn.session.expires_at,
+        user: {
+          id: signedIn.user.id,
+          username,
+          display_name: nextDisplayName,
+          phone_login: phone,
+          phone_verified: false,
+        },
+      });
+    } catch (error) {
+      return reply(400, {
+        error: "INVALID_PHONE_LINK_INPUT",
+        message: error instanceof Error ? error.message : "اتصال شماره به حساب قبلی انجام نشد.",
+      });
+    }
+  }
+
   if (body.action !== "signup") return reply(400, { error: "UNSUPPORTED_AUTH_ACTION" });
 
   try {
