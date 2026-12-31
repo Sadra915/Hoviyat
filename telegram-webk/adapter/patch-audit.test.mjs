@@ -231,7 +231,6 @@ const webAppUi=read('src/components/webApp.tsx');
 assert.equal(settings.split("<Row.Title>{i18n('HOVIYAT.MiniApps')}</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT Mini App row');
 assert.equal(settings.split("<Row.Title>{i18n('HOVIYAT.NewsCenter')}</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT News Center row');
 assert.equal(settings.split("<Row.Title>استوری‌های هویت</Row.Title>").length-1,1,'native Settings must contain exactly one HOVIYAT Stories center row');
-assert.ok(startupPatch.includes("patch('src/components/stories/list.tsx'")&&startupPatch.includes('hoviyat-stories-center-shortcut')&&startupPatch.includes('openHoviyatStoriesCenter()'),'HOVIYAT must expose its real Stories center from the home Story rail even when the MTProto feed is empty');
 assert.ok(settings.includes('openHoviyatStoriesCenter')&&settings.includes("import {openHoviyatStoriesCenter} from '../../../hoviyat/storiesUi';"),'Stories center must be imported and accessible from native Settings');
 assert.ok(!settings.includes("</Row>\\n          <Row clickable={onDevicesClick}>"),'Stories Settings patch must insert a real line break, not a literal backslash-n');
 
@@ -460,6 +459,7 @@ assert.ok(storiesAdapter.includes("_:'stories.allStories'")&&storiesAdapter.incl
 const themeAdapter=read('src/hoviyat/economyManager.ts');
 assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemeParams(input:any)')&&themeAdapter.includes('HOVIYAT_THEME_PARAMS_INVALID'),'native app theme parameter updates must be handled by the HOVIYAT API manager and validated before use');
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
+assert.ok(startupPatch.includes("patch('src/components/stories/list.tsx'")&&startupPatch.includes('hoviyat-stories-center-shortcut')&&startupPatch.includes('openHoviyatStoriesCenter()'),'HOVIYAT must expose its real Stories center from the home Story rail even when the MTProto feed is empty');
 assert.ok(startupPatch.includes("value = value.replace(/telegram/gi, 'HOVIYAT');"),'English UI brand replacement must be case-insensitive');
 assert.ok(startupPatch.includes(String.raw`"        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');"`),'downloaded locale patch must preserve the \b regex boundary in generated TypeScript instead of inserting a backspace character');
 assert.ok(startupPatch.includes("const repository = (process.env.GITHUB_REPOSITORY || 'Sadra915/Hoviyat').trim();")&&startupPatch.includes('const hoviyatPublicUrl = `https://${repositoryOwner.toLowerCase()}.github.io/${repositoryName}/`;')&&startupPatch.includes("source = source.replaceAll('https://web.telegram.org/k/', hoviyatPublicUrl);"),'canonical/OpenGraph/Twitter URLs must derive from the independent HOVIYAT destination repository');
