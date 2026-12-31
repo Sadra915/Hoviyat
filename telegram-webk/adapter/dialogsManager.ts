@@ -44,6 +44,16 @@ export class HoviyatDialogsManager {
     private readonly users: HoviyatUsersManager
   ) {}
 
+  private dispatchDialogsUpdated():void {
+    // The upstream dialogs_multiupdate listener expects [peerId,{dialog,topics}]
+    // tuples. An empty array fires the event but refreshes no visible rows.
+    const updates=this.getAllDialogs().map(dialog=>[
+      dialog.peerId,
+      {dialog,topics:[]}
+    ]);
+    rootScope.dispatchEvent('dialogs_multiupdate',updates as any);
+  }
+
   async fillConversations(): Promise<void> {
     if(this.loaded) return;
     if(this.loading) return this.loading;
@@ -51,10 +61,9 @@ export class HoviyatDialogsManager {
     await this.loading;
 
     // Web K's first dialog-list preload starts before the HOVIYAT async
-    // Supabase bootstrap completes. Notify the native dialog list after the
-    // initial snapshot has been committed, otherwise the mounted UI can stay
-    // empty even though this manager now contains conversations.
-    rootScope.dispatchEvent('dialogs_multiupdate',[]);
+    // Supabase bootstrap completes. Reconcile the actual dialog objects into
+    // the already-mounted native list after the initial snapshot is committed.
+    this.dispatchDialogsUpdated();
   }
 
   private async resolveIds(kind:'group'|'channel'|'user', uuids:string[]):Promise<Map<string,number>> {
@@ -318,7 +327,7 @@ export class HoviyatDialogsManager {
         this.metadataRefreshInFlight=true;
         try {
           await this.refreshFromSupabase();
-          (rootScope as any).dispatchEvent?.('dialogs_multiupdate',[]);
+          this.dispatchDialogsUpdated();
         } catch(error) {
           console.warn('[HOVIYAT] chat metadata realtime refresh failed',error);
         } finally {
