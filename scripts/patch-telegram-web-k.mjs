@@ -181,27 +181,39 @@ patch('src/lib/apiManagerProxy.ts', 'no Telegram worker/service-worker/crypto-wo
   return source;
 });
 
-patch('src/lib/lottie/lottieLoader.ts', 'use one isolated Lottie worker in HOVIYAT without Telegram worker URL proxy', (source) => {
+patch('src/lib/lottie/lottieLoader.ts', 'bridge a dedicated HOVIYAT Lottie worker with the native MessagePort handshake', (source) => {
   const marker = `  private async registerLottieWorkers() {
     await apiManagerProxy.registerThreadedWorker({`;
   if(!source.includes(marker)) throw new Error('Lottie worker registration anchor changed upstream.');
   const replacement = [
     `  private async registerLottieWorkers() {`,
     `    if(import.meta.env.VITE_HOVIYAT_MODE === 'true') {`,
-    `      // HOVIYAT has no Telegram MTProto worker. Lottie only needs its isolated renderer,`,
-    `      // so attach one dedicated worker directly and do not request Telegram's shared URL registry.`,
-    `      const worker = new Worker(`,
-    `        new URL('./tlottie.worker.ts', import.meta.url),`,
-    `        {type: 'module'}`,
-    `      );`,
-    `      lottieMessagePort.attachPort(worker as unknown as MessageEventSource);`,
-    `      worker.addEventListener('error', (event) => {`,
-    `        console.error('[HOVIYAT_LOTTIE_WORKER_ERROR]', event.message || event);`,
+    `      // The worker needs the upstream handshake: it returns a MessageChannel port`,
+    `      // and the UI sends render commands through that port, not the Worker global.`,
+    `      const worker = new Worker(new URL('./tlottie.worker.ts', import.meta.url), {type:'module'});`,
+    `      await new Promise<void>((resolve, reject) => {`,
+    `        const finish = (error?: Error, port?: MessagePort) => {`,
+    `          lottieMessagePort.removeEventListener('port', onPort);`,
+    `          worker.removeEventListener('error', onWorkerError);`,
+    `          if(error) { lottieMessagePort.detachPort(worker as any); worker.terminate(); reject(error); return; }`,
+    `          if(!port) { reject(new Error('HOVIYAT_LOTTIE_WORKER_PORT_MISSING')); return; }`,
+    `          lottieMessagePort.detachPort(worker as any);`,
+    `          lottieMessagePort.attachPort(port);`,
+    `          resolve();`,
+    `        };`,
+    `        const onPort = (_payload:any, source:MessageEventSource, event:MessageEvent) => {`,
+    `          if(source !== worker) return;`,
+    `          finish(undefined,event.ports?.[0]);`,
+    `        };`,
+    `        const onWorkerError = (event:ErrorEvent) => finish(new Error('HOVIYAT_LOTTIE_WORKER_START_FAILED:'+(event.message||'unknown')));`,
+    `        lottieMessagePort.addEventListener('port',onPort);`,
+    `        worker.addEventListener('error',onWorkerError);`,
+    `        lottieMessagePort.attachPort(worker as unknown as MessageEventSource);`,
     `      });`,
     `      return;`,
     `    }`,
     `    await apiManagerProxy.registerThreadedWorker({`
-  ].join('\n');
+  ].join('\\n');
   return source.replace(marker, replacement);
 });
 
