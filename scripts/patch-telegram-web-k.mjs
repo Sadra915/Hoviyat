@@ -2153,4 +2153,12 @@ patch('src/scss/partials/_ripple.scss', 'prevent sidebar ripple overlays from in
   return source.replace(marker,rule+marker);
 });
 
+
+patch('src/components/ripple.ts', 'keep decorative ripple layers from intercepting pointer events', (source) => {
+  const marker = "  r.classList.add('c-ripple');";
+  if(!source.includes(marker)) throw new Error('Ripple element creation anchor changed upstream.');
+  if(source.includes("r.style.pointerEvents='none'")) throw new Error('Ripple pointer-events fix was already applied.');
+  return source.replace(marker, marker + "\\n  // The ripple is visual only; hit-testing must pass through to the underlying control.\\n  r.style.pointerEvents='none';");
+});
+
 console.log('[HOVIYAT] Adapter copied and worker/auth boundary patched.');
