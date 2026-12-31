@@ -60,40 +60,123 @@ function startHoviyatSessionHeartbeat():void {
   });
 }
 
-async function ensureSilentDeviceIdentity():Promise<void> {
+function normalizeLoginPhone(value:string):string {
+  const digits:Record<string,string>={'۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9','٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+  let phone=value.replace(/[۰-۹٠-٩]/g,digit=>digits[digit]||digit).trim().replace(/[\\s().-]/g,'');
+  if(phone.startsWith('00')) phone='+'+phone.slice(2);
+  if(!/^\\+[1-9]\\d{7,14}$/.test(phone)) throw new Error('شماره را همراه کد کشور وارد کن؛ نمونه: +98912XXXXXXX');
+  return phone;
+}
+
+async function phoneLoginEmail(phone:string):Promise<string> {
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('HOVIYAT_PHONE_LOGIN_V1:'+phone));
+  const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  return 'p'+hash+'@login.hoviyat.invalid';
+}
+
+function showHoviyatPhoneAuthScreen():Promise<void> {
+  return new Promise((resolve)=>{
+    document.getElementById('hoviyat-phone-auth')?.remove();
+    const root=document.createElement('main');
+    root.id='hoviyat-phone-auth';
+    root.dir='rtl';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:auto;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 0%,#3b281d 0%,#171717 55%,#111 100%);color:#fff;font-family:system-ui,Tahoma,sans-serif';
+    const card=document.createElement('section');
+    card.style.cssText='width:min(100%,420px);box-sizing:border-box;padding:28px 24px;border:1px solid #ffffff1a;border-radius:26px;background:#24201d;box-shadow:0 24px 80px #0008';
+    const logo=document.createElement('div');
+    logo.textContent='ه';
+    logo.style.cssText='display:grid;place-items:center;width:68px;height:68px;margin:0 auto 16px;border-radius:22px;background:linear-gradient(135deg,#ff9a42,#e85a13);font-size:48px;font-weight:900';
+    const heading=document.createElement('h1');
+    heading.textContent='به هویت خوش آمدی';
+    heading.style.cssText='margin:0 0 8px;text-align:center;font-size:25px';
+    const intro=document.createElement('p');
+    intro.textContent='با شماره تلفن و رمز عبور وارد شو یا حساب جدید بساز.';
+    intro.style.cssText='margin:0 0 22px;text-align:center;color:#c9c1bb;line-height:1.8;font-size:14px';
+    const form=document.createElement('form');
+    form.style.cssText='display:grid;gap:12px';
+    const makeField=(labelText:string,type:string,placeholder:string,autocomplete:string)=>{
+      const wrap=document.createElement('label');
+      wrap.style.cssText='display:grid;gap:7px;color:#e8e1db;font-size:13px';
+      const label=document.createElement('span');label.textContent=labelText;
+      const input=document.createElement('input');
+      input.type=type;input.placeholder=placeholder;input.autocomplete=autocomplete;
+      input.style.cssText='width:100%;box-sizing:border-box;padding:14px 13px;border:1px solid #51463f;border-radius:13px;background:#171513;color:#fff;font:inherit;outline:none;direction:ltr;text-align:left';
+      wrap.append(label,input);return {wrap,input};
+    };
+    const phone=makeField('شماره تلفن با کد کشور','tel','+98912XXXXXXX','tel');
+    const username=makeField('نام کاربری','text','مثلاً sadra_915','username');
+    const displayName=makeField('نام نمایشی','text','نامی که دیگران می‌بینند','name');
+    const password=makeField('رمز عبور','password','حداقل ۱۰ نویسه','new-password');
+    const status=document.createElement('p');
+    status.setAttribute('role','status');
+    status.style.cssText='min-height:22px;margin:0;color:#ffb27b;font-size:13px;line-height:1.7';
+    const submit=document.createElement('button');
+    submit.type='submit';submit.textContent='ورود';
+    submit.style.cssText='border:0;border-radius:14px;padding:14px;background:#f47721;color:#fff;font-size:16px;font-weight:700;cursor:pointer';
+    const switcher=document.createElement('button');
+    switcher.type='button';switcher.textContent='حساب جدید می‌خواهم';
+    switcher.style.cssText='border:0;background:transparent;color:#ffad70;padding:10px;font:inherit;cursor:pointer';
+    const note=document.createElement('p');
+    note.textContent='شماره تلفن شناسه ورود است؛ در این نسخه کد تأیید پیامکی ارسال نمی‌شود.';
+    note.style.cssText='margin:4px 0 0;color:#9e958e;font-size:11px;line-height:1.8;text-align:center';
+    let mode:'login'|'signup'='login';
+    const renderMode=()=>{
+      const signup=mode==='signup';
+      heading.textContent=signup?'ساخت حساب هویت':'به هویت خوش آمدی';
+      intro.textContent=signup?'مشخصاتت را وارد کن تا حساب هویت ساخته شود.':'با شماره تلفن و رمز عبور وارد حساب هویت شو.';
+      username.wrap.style.display=signup?'grid':'none';
+      displayName.wrap.style.display=signup?'grid':'none';
+      username.input.required=signup;displayName.input.required=false;
+      submit.textContent=signup?'ساخت حساب':'ورود';
+      switcher.textContent=signup?'قبلاً حساب ساخته‌ام؛ ورود':'حساب جدید می‌خواهم';
+      password.input.autocomplete=signup?'new-password':'current-password';
+      status.textContent='';
+    };
+    switcher.addEventListener('click',()=>{mode=mode==='login'?'signup':'login';renderMode();});
+    form.addEventListener('submit',async(event)=>{
+      event.preventDefault();
+      if(submit.disabled)return;
+      submit.disabled=true;submit.style.opacity='.65';status.textContent='در حال برقراری ارتباط امن با هویت…';
+      try{
+        const normalizedPhone=normalizeLoginPhone(phone.input.value);
+        if(password.input.value.length<10||password.input.value.length>128) throw new Error('رمز عبور باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه باشد.');
+        if(mode==='signup'){
+          const handle=username.input.value.trim().replace(/^@/,'').toLowerCase();
+          if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('نام کاربری باید ۳ تا ۲۰ نویسه انگلیسی، عدد یا _ باشد.');
+          const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-auth',{
+            body:{action:'signup',phone:normalizedPhone,password:password.input.value,username:handle,displayName:displayName.input.value.trim()}
+          });
+          if(error) throw error;
+          if(!data?.access_token||!data?.refresh_token) throw new Error(data?.message||'نشست حساب جدید دریافت نشد.');
+          const {error:setError}=await hoviyatSupabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+          if(setError) throw setError;
+        }else{
+          const email=await phoneLoginEmail(normalizedPhone);
+          const {error}=await hoviyatSupabase.auth.signInWithPassword({email,password:password.input.value});
+          if(error) throw new Error('ورود انجام نشد؛ شماره و رمز عبور را بررسی کن.');
+        }
+        root.remove();resolve();
+      }catch(error){
+        console.error('[HOVIYAT_PHONE_AUTH_FAILED]',error);
+        status.textContent=error instanceof Error?error.message:'ورود یا ثبت‌نام انجام نشد. دوباره تلاش کن.';
+      }finally{
+        submit.disabled=false;submit.style.opacity='1';
+      }
+    });
+    form.append(phone.wrap,username.wrap,displayName.wrap,password.wrap,status,submit,switcher,note);
+    card.append(logo,heading,intro,form);root.append(card);document.body.append(root);
+    renderMode();
+  });
+}
+
+async function ensureHoviyatPhoneIdentity():Promise<void> {
   const {data:existing,error:sessionError}=await hoviyatSupabase.auth.getSession();
   if(sessionError) throw sessionError;
-
   if(existing.session?.user) return;
-
-  // HOVIYAT provisions the account silently. No phone, SMS, email, password,
-  // QR, administrator approval, or guest-mode screen is shown to the user.
-  const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-device-auth',{
-    body:{client:'hoviyat-webk'}
-  });
-  if(error) {
-    const context=(error as any)?.context;
-    let detail=String(error.message||'Edge Function failed');
-    if(context && typeof context.clone==='function') {
-      try {
-        const payload=await context.clone().json();
-        const code=String(payload?.error||payload?.code||'');
-        const status=Number(context.status||0);
-        detail=[status?('HTTP '+status):'',code].filter(Boolean).join(' · ')||detail;
-      } catch {
-        detail='HTTP '+String(context.status||'error');
-      }
-    }
-    throw new Error('ساخت خودکار حساب هویت انجام نشد: '+detail);
-  }
-  const accessToken=String(data?.session?.access_token||'');
-  const refreshToken=String(data?.session?.refresh_token||'');
-  if(!accessToken||!refreshToken) throw new Error('نشست خودکار هویت از سرور دریافت نشد.');
-  const {error:setSessionError}=await hoviyatSupabase.auth.setSession({
-    access_token:accessToken,
-    refresh_token:refreshToken
-  });
-  if(setSessionError) throw setSessionError;
+  await showHoviyatPhoneAuthScreen();
+  const {data,error}=await hoviyatSupabase.auth.getSession();
+  if(error) throw error;
+  if(!data.session?.user) throw new Error('HOVIYAT_AUTH_SESSION_MISSING');
 }
 
 function showHoviyatBootstrapError(error:unknown):void {
@@ -152,7 +235,7 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
   document.title='هویت';
   try {
     hoviyatMarkBootStage('auth-session-check');
-    await hoviyatWithTimeout(ensureSilentDeviceIdentity(),'device-auth',18000);
+    await hoviyatWithTimeout(ensureHoviyatPhoneIdentity(),'phone-auth',180000);
     hoviyatMarkBootStage('auth-session-ready');
     await hoviyatWithTimeout(syncHoviyatDeviceSession(),'device-session-sync',12000);
     hoviyatMarkBootStage('device-session-ready');
