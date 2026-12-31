@@ -37,9 +37,11 @@ export const HOVIYAT_USER_MANAGER_METHODS=[
 ] as const;
 
 export const HOVIYAT_DIALOG_MANAGER_METHODS={
-  dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','getPinnedOrders','getCachedDialogs','getAnyDialog','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly'],
+  dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','getPinnedOrders','getCachedDialogs','getAnyDialog','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly',
+    'flushForumTopicsCache','getForumTopicsPaginationOffsets','updateForumTopicsPaginationOffsets','getForumTopicsCache','getForumTopicsCacheIfExists','getForumTopicById','setTemporaryForumTopic','getForumTopic','getForumTopicOrReload','processTopics','processTopicsPromise','getForumUnreadCount','canManageTopic','canReopenTopic','getFilterType','isVirtualFilter','isFilterIdForForum','getFilterIdForForum'],
   appMessagesManager:[
-    'fillConversations','getDialogOnly','getHistory','getMessageByPeer','getMessageById','getRichMessage','refreshRichMessage','reloadMessage','reloadMessages','fetchMessageReplyTo','togglePeerMute',
+    'fillConversations','getDialogOnly','getHistory','getTopMessages','getTopicsSelectionActions','readTopics','toggleTopicsClosed','deleteTopics','editForumTopic','createForumTopic','toggleDialogPin','toggleDialogsMute',
+    'getMessageByPeer','getMessageById','getRichMessage','refreshRichMessage','reloadMessage','reloadMessages','fetchMessageReplyTo','togglePeerMute',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','sendFile','sendGrouped','editMessage','deleteMessages',
     'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
     'forwardMessages','saveMessage','saveMessages','addToSavedMessages','removeFromSavedMessages',
@@ -278,6 +280,14 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
     if(managerName==='appMessagesManager'){
       if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any);
+      if(methodName==='toggleDialogsMute') {
+        const options=args[0] as any;
+        const dialogs=Array.isArray(options?.dialogs)?options.dialogs:[];
+        return await Promise.all(dialogs.map((dialog:any)=>notificationsManager.togglePeerMute({
+          peerId:Number(dialog.peerId),threadId:dialog.threadId===undefined?undefined:Number(dialog.threadId),
+          mute:options?.mute===undefined?undefined:Boolean(options.mute)
+        })));
+      }
       const method=(messagesManager as any)[methodName];
       if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
       return await method.apply(messagesManager,args);
