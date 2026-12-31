@@ -1,0 +1,53 @@
+{
+  "recovery_format": "HOVIYAT_APK_RECOVERY_V1",
+  "input": {
+    "name": "HOVIYAT_Telegram_WebK_Preview.apk",
+    "bytes": 60915332,
+    "sha256": "07e10608902975cc0133177a5eecdeb309f973ef571077ad29bf9a54df7adb31",
+    "zip_integrity": "PASS"
+  },
+  "app": {
+    "appId": "ir.hoviyat.app.preview",
+    "appName": "هویت پیش‌نمایش",
+    "webDir": "www",
+    "androidScheme": "https"
+  },
+  "build_info": {
+    "type": "visual preview only",
+    "backend": "NOT CONNECTED TO HOVIYAT SUPABASE",
+    "identity_flow": "upstream Telegram Web K client flow, not HOVIYAT identity"
+  },
+  "provenance": {
+    "upstream": "https://github.com/TelegramOrg/Telegram-web-k",
+    "upstream_commit": "9d427e76a688569596e495ab43873bf05513c45e",
+    "same_commit_is_pinned_at": "upstream/telegram-web-k"
+  },
+  "extraction": {
+    "web_runtime_files": 4852,
+    "source_map_files": 672,
+    "source_map_entries": 4187,
+    "source_map_entries_with_content": 4101,
+    "recovered_unique_source_files": 3300,
+    "source_conflict_paths": 2,
+    "source_entries_without_content": 86,
+    "capacitor_bridge_files": 3,
+    "android_package_files": 482
+  },
+  "packages": {
+    "01_WEB_RUNTIME": {"files": 4852, "bytes": 61433213},
+    "02_SOURCE_MAPS": {"files": 673, "bytes": 56862339},
+    "03_RECOVERED_SOURCE": {"files": 3322, "bytes": 32321199},
+    "04_CAPACITOR_BRIDGE": {"files": 3, "bytes": 50816},
+    "05_ANDROID_PACKAGE": {"files": 482, "bytes": 9616837}
+  },
+  "security_scan": {
+    "patterns_checked": ["private key PEM", "service_role literal", "GitHub PAT", "AWS access key", "Stripe secret", "Google API key", "JWT compact token"],
+    "suspicious_matches": 0,
+    "scope": "static regex scan of web JS/maps/json/text only; not a full APK security audit"
+  },
+  "warnings": [
+    "Visual preview only; HOVIYAT Supabase is not connected.",
+    "DEX files are preserved as bytecode, not decompiled.",
+    "Source map conflicts are preserved separately; default version selected deterministically by longest embedded source text."
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "archives": [
+    {"name": "01_WEB_RUNTIME.zip", "bytes": 35980216, "sha256": "a2cb6d69b99df8e7cc4c1671e09cb1565dc2ebbcee88f679c9ae630a858add72"},
+    {"name": "02_SOURCE_MAPS.zip", "bytes": 15636684, "sha256": "74a978d3e469339106cbfa23b97d1e08bbcd35e99be487795201a0b34fe1aa13"},
+    {"name": "03_RECOVERED_SOURCE.zip", "bytes": 10352782, "sha256": "9ee6902dff6dc6f2df37dca24ae8cb7b3ed4d5a4794abbc4f52d7769ba52d639"},
+    {"name": "04_CAPACITOR_BRIDGE.zip", "bytes": 9727, "sha256": "d5516324712cb05925909d6395d23cb7be0b41e962080f5d58d5ec600e7c3ea3"},
+    {"name": "05_ANDROID_PACKAGE.zip", "bytes": 3628083, "sha256": "66f0062221ed8825be915b539aca18cb0c22d1f25ad6b0ff2f79041fa31dad26"}
+  ],
+  "note": "The ZIP packages are downloadable recovery artifacts; repository metadata and the extractor are committed separately."
+}
