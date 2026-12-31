@@ -726,6 +726,29 @@ patch('src/lib/appManagers/appMessagesManager.ts', 'disable Telegram sponsored a
   return source;
 });
 
+patch('src/components/chat/contextMenu.ts', 'add native HOVIYAT Save to Saved Messages action', (source) => {
+  const marker = `    }, {
+      icon: 'forward',
+      text: 'Forward',`;
+  if(!source.includes(marker)) throw new Error('Native message context-menu Forward action anchor changed upstream.');
+  const savedAction = `    }, {
+      icon: 'saved',
+      text: 'Save',
+      onClick: () => (this.managers.appMessagesManager as any).saveMessage(this.message),
+      verify: () => import.meta.env.VITE_HOVIYAT_MODE === 'true' &&
+        this.message?._ === 'message' &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        !this.noForwards &&
+        this.chat.type !== ChatType.Scheduled &&
+        (!isLocalMessage(this.message) || this.message.fromId === SERVICE_PEER_ID)
+`;
+  source = source.replace(marker,savedAction+marker);
+  if(!source.includes('saveMessage(this.message)') || !source.includes("text: 'Save'")) {
+    throw new Error('HOVIYAT Saved Messages context action was not installed.');
+  }
+  return source;
+});
+
 patch('src/components/premium/sponsoredToggle.tsx', 'remove Telegram sponsored-ad opt-in setting', () => `export default function SponsoredToggle(_props: any): null { return null; }`);
 patch('src/components/popups/aboutAd.tsx', 'remove Telegram ads explainer popup', () => `export default function showAboutAdPopup(..._args: any[]): void {}`);
 patch('src/components/popups/sponsored.ts', 'remove Telegram sponsored message popup', () => `export default function showSponsoredPopup(..._args: any[]): void {}`);
