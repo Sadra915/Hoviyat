@@ -1,6 +1,19 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {HoviyatUsersManager} from '../hoviyat/usersManager';
+const recentStateMock=vi.hoisted(()=>{
+  const state:any={recentSearch:[],recentlyClosedChats:[]};
+  const dispatch=vi.fn(async(method:string,args:any[])=>{
+    if(method==='pushToState') state[String(args[0])]=args[1];
+  });
+  return {state,dispatch,read:()=>state};
+});
+vi.mock('../hoviyat/stateStore',()=>({
+  dispatchHoviyatStateManager:recentStateMock.dispatch,
+  readHoviyatState:recentStateMock.read
+}));
+
+
 
 const SELF_UUID = '00000000-0000-4000-8000-000000000001';
 const OTHER_UUID = '00000000-0000-4000-8000-000000000002';
@@ -56,6 +69,40 @@ function makeClient(presenceFailure = false) {
 }
 
 describe('HOVIYAT Supabase user-manager bridge', () => {
+  it('persists recent search and recently closed peer ids in the account-scoped HOVIYAT state',async()=>{
+    recentStateMock.state.recentSearch=[42,17];
+    recentStateMock.state.recentlyClosedChats=[];
+    recentStateMock.dispatch.mockClear();
+    const {client}=makeClient();
+    const manager=new HoviyatUsersManager(client);
+
+    await manager.pushRecentSearch(42);
+    expect(recentStateMock.state.recentSearch).toEqual([42,17]);
+
+    await manager.pushRecentSearch({_: 'peerChannel',channel_id:9});
+    expect(recentStateMock.state.recentSearch).toEqual([-9,42,17]);
+
+    await manager.removeRecentSearch(42);
+    expect(recentStateMock.state.recentSearch).toEqual([-9,17]);
+
+    await manager.pushRecentlyClosedChat({_: 'peerChat',chat_id:12});
+    expect(recentStateMock.state.recentlyClosedChats).toEqual([-12]);
+
+    await manager.clearRecentSearch();
+    expect(recentStateMock.state.recentSearch).toEqual([]);
+    expect(recentStateMock.dispatch).toHaveBeenLastCalledWith('pushToState',['recentSearch',[]]);
+  });
+
+  it('caps recent peer lists at twenty unique entries',async()=>{
+    recentStateMock.state.recentSearch=Array.from({length:20},(_,index)=>index+1);
+    const {client}=makeClient();
+    const manager=new HoviyatUsersManager(client);
+    await manager.pushRecentSearch(999);
+    expect(recentStateMock.state.recentSearch).toHaveLength(20);
+    expect(recentStateMock.state.recentSearch[0]).toBe(999);
+    expect(recentStateMock.state.recentSearch).not.toContain(20);
+  });
+
   it('resolves the signed-in Supabase UUID to a stable Web K peer id', async () => {
     const {client} = makeClient();
     const manager = new HoviyatUsersManager(client);
