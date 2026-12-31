@@ -169,14 +169,28 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
   });
 }
 
+async function hasPhoneLoginIdentifier():Promise<boolean> {
+  const {data,error}=await hoviyatSupabase.rpc('get_my_phone_login_identifier');
+  if(error) throw error;
+  const rows=Array.isArray(data)?data:[];
+  return rows.some((row:any)=>typeof row?.phone==='string'&&row.phone.trim().length>0);
+}
+
 async function ensureHoviyatPhoneIdentity():Promise<void> {
   const {data:existing,error:sessionError}=await hoviyatSupabase.auth.getSession();
   if(sessionError) throw sessionError;
-  if(existing.session?.user) return;
+
+  // Older releases silently provisioned device-only identities. A saved session
+  // is not proof that this account has a phone-login identifier.
+  if(existing.session?.user&&await hasPhoneLoginIdentifier()) return;
+
   await showHoviyatPhoneAuthScreen();
   const {data,error}=await hoviyatSupabase.auth.getSession();
   if(error) throw error;
   if(!data.session?.user) throw new Error('HOVIYAT_AUTH_SESSION_MISSING');
+  if(!await hasPhoneLoginIdentifier()) {
+    throw new Error('HOVIYAT_PHONE_LOGIN_IDENTIFIER_MISSING');
+  }
 }
 
 function showHoviyatBootstrapError(error:unknown):void {
