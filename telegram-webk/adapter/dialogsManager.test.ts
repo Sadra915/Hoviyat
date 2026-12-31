@@ -60,6 +60,26 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(manager.isDialogMember(17)).toBe(true);
   });
 
+  it('returns cached dialogs and resolves saved parent dialogs without inventing topic rows',()=>{
+    const internals=manager as any;
+    const savedDialog={_:'dialog',peerId:17,folder_id:0,unread_count:0,index_0:500};
+    internals.currentUid='self-uuid';
+    internals.currentSelfPeerId=17;
+    internals.entityUuidByPeerId.set(17,'self-uuid');
+    internals.dialogs.set(17,savedDialog);
+
+    expect(manager.getAnyDialog(17,123)).toBe(savedDialog);
+    expect(manager.getAnyDialog(42,123)).toBeUndefined();
+    expect(manager.getCachedDialogs()).toContain(savedDialog);
+  });
+
+  it('returns account-scoped pinned orders from filter state and persisted order state',()=>{
+    expect(manager.getPinnedOrders()).toEqual({
+      0:[-9,42],
+      2:[-7,42]
+    });
+  });
+
   it('uses the account filter definition instead of showing every dialog in a custom folder',()=>{
     expect(manager.getFolderDialogs(2).map(dialog=>dialog.peerId)).toEqual([-7,42]);
   });
