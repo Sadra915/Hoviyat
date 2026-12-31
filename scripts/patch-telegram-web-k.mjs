@@ -2118,4 +2118,39 @@ brandedIndex = brandedIndex.replace(/<meta name="msapplication-config"[^>]*>/i, 
 fs.writeFileSync(indexPath,brandedIndex,'utf8');
 console.log('[HOVIYAT] HOVIYAT SVG is bundled and favicon paths are self-contained.');
 
+
+patch('src/lib/chatBackgroundStore.ts', 'resolve HOVIYAT private Storage wallpapers from their signed URL after reload', (source) => {
+  const marker = `      const wallPaper = await managers.appThemesManager.getWallPaperBySlug(slug);
+      let url = await appDownloadManager.downloadMediaURL({
+        media: (wallPaper as WallPaper.wallPaper).document as Document.document,
+        wallPaper: true
+      });`;
+  if(!source.includes(marker)) throw new Error('Chat background download fallback anchor changed upstream.');
+  const replacement = `      const wallPaper = await managers.appThemesManager.getWallPaperBySlug(slug);
+      // HOVIYAT wallpapers live in private Supabase Storage, not Telegram documents.
+      // Refresh the signed URL from the manager when the in-memory object URL cache is cold
+      // (notably after a reload), then let the existing blur/cache pipeline run unchanged.
+      let url = (wallPaper as any).hoviyat_url as string | undefined;
+      if(!url) {
+        url = await appDownloadManager.downloadMediaURL({
+          media: (wallPaper as WallPaper.wallPaper).document as Document.document,
+          wallPaper: true
+        });
+      }`;
+  return source.replace(marker,replacement);
+});
+
+patch('src/scss/partials/_ripple.scss', 'prevent the sidebar ripple overlay from intercepting nested button clicks', (source) => {
+  const marker = '.c-ripple {';
+  if(!source.includes(marker)) throw new Error('Ripple stylesheet anchor changed upstream.');
+  const rule = `.sidebar-content > .c-ripple {
+  // A ripple is purely decorative; the overlay must not sit above nested rail controls.
+  pointer-events: none;
+}
+
+`;
+  if(source.includes('.sidebar-content > .c-ripple')) throw new Error('Sidebar ripple fix was already applied.');
+  return source.replace(marker,rule+marker);
+});
+
 console.log('[HOVIYAT] Adapter copied and worker/auth boundary patched.');
