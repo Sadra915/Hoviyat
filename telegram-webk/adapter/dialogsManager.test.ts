@@ -1,13 +1,16 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
 const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>}}));
+const dialogEvents=vi.hoisted(()=>({dispatchEvent:vi.fn()}));
 vi.mock('./stateStore',()=>({readHoviyatState:()=>backend.state}));
+vi.mock('@lib/rootScope',()=>({default:{dispatchEvent:dialogEvents.dispatchEvent}}));
 
 import {HoviyatDialogsManager} from './dialogsManager';
 
 describe('HOVIYAT dialog folders and pin order',()=>{
   let manager:HoviyatDialogsManager;
   beforeEach(()=>{
+    dialogEvents.dispatchEvent.mockClear();
     backend.state={
       filtersArr:[{
         _:'dialogFilter',id:2,localId:2,
@@ -29,6 +32,18 @@ describe('HOVIYAT dialog folders and pin order',()=>{
       [7,{_:'chat',id:7,pFlags:{}}],
       [9,{_:'channel',id:9,pFlags:{broadcast:true}}]
     ]);
+  });
+
+  it('refreshes the mounted Web K dialog list after the asynchronous HOVIYAT first-load completes',async()=>{
+    const internals=manager as any;
+    internals.loaded=false;
+    internals.loading=undefined;
+    internals.loadFromSupabase=vi.fn(async()=>{internals.loaded=true;});
+
+    await manager.fillConversations();
+
+    expect(dialogEvents.dispatchEvent).toHaveBeenCalledWith('dialogs_multiupdate',[]);
+    expect(internals.loaded).toBe(true);
   });
 
   it('uses the account filter definition instead of showing every dialog in a custom folder',()=>{
