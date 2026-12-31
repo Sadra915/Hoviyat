@@ -462,7 +462,7 @@ export class HoviyatUsersManager {
 
   private recentPeerId(value:unknown):number|undefined {
     if(typeof value==='number'&&Number.isSafeInteger(value)&&value!==0) return value;
-    if(typeof value==='string'&&/^-?\\d+$/.test(value)) {
+    if(typeof value==='string'&&/^-?\d+$/.test(value)) {
       const parsed=Number(value);
       return Number.isSafeInteger(parsed)&&parsed!==0?parsed:undefined;
     }
