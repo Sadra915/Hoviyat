@@ -569,7 +569,8 @@ export class HoviyatDialogsManager {
     return this.forumPaginationOffsets.get(Number(peerId))||{date:0,id:0,topic:0};
   }
   updateForumTopicsPaginationOffsets(peerId:number,topics:any[]):void {
-    const last=(topics||[]).at(-1);
+    const values=topics||[];
+    const last=values[values.length-1];
     if(last) this.forumPaginationOffsets.set(Number(peerId),{date:Number(last.date||0),id:Number(last.top_message||0),topic:Number(last.id||0)});
   }
   setTemporaryForumTopic(topic:any):()=>void {
