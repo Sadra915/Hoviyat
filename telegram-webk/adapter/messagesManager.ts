@@ -1153,10 +1153,26 @@ export class HoviyatMessagesManager {
 
   async editMessage(message:Message.message,text:string):Promise<void> {
     const peerId=Number(message.peerId);
-    if(this.requireConversation(peerId).kind==='saved') throw new Error('HOVIYAT_SAVED_MESSAGE_EDIT_NOT_SUPPORTED');
+    const info=this.requireConversation(peerId);
+    if(info.kind==='saved') {
+      if((message as any).hoviyat_saved_source_type!=='note') {
+        throw new Error('HOVIYAT_SAVED_SOURCE_MESSAGE_IMMUTABLE');
+      }
+      const savedRowId=String((message as any).hoviyat_saved_row_id||(message as any).hoviyat_uuid||'');
+      if(!savedRowId) throw new Error('HOVIYAT_SAVED_NOTE_IDENTITY_MISSING');
+      const {error}=await this.supabase.rpc('hoviyat_update_saved_note',{
+        p_saved_row_id:savedRowId,p_body:text
+      });
+      if(error) throw error;
+      const cached=this.messagesByPeer.get(peerId)?.get(message.mid);
+      if(cached) {
+        cached.message=text;
+        cached.edit_date=Math.floor(Date.now()/1000);
+      }
+      return;
+    }
     const uuid=(message as any).hoviyat_uuid||this.uuidByPeerAndMid.get(peerId)?.get(message.mid);
     if(!uuid) throw new Error('HOVIYAT_MESSAGE_IDENTITY_MISSING');
-    const info=this.requireConversation(peerId);
     if(info.kind==='system') throw new Error('HOVIYAT_SYSTEM_CHAT_READ_ONLY');
     const rpcName=info.kind==='user'?'edit_chat_message':info.kind==='channel'?'edit_channel_post':'edit_group_message';
     const rpcArgs=info.kind==='channel'?{p_post_id:uuid,p_body:text}:{p_message_id:uuid,p_body:text};
@@ -1243,6 +1259,7 @@ export class HoviyatMessagesManager {
   canEditMessage(message:Message.message):boolean {
     const peerId=Number(message?.peerId);
     const info=this.dialogs.getConversationInfo(peerId);
+    if(info?.kind==='saved') return (message as any).hoviyat_saved_source_type==='note'&&message?.pFlags?.out===true&&(message as any).hoviyat_type==='text';
     if(info?.kind==='channel') return this.dialogs.hasRights(Math.abs(peerId),'edit_messages') && (message as any).hoviyat_type==='text';
     return Boolean(info?.kind!=='system'&&message?.pFlags?.out&&(message as any).hoviyat_type==='text'&&unixDate(new Date().toISOString())-message.date<=48*60*60);
   }
@@ -1251,6 +1268,7 @@ export class HoviyatMessagesManager {
     const info=this.dialogs.getConversationInfo(peerId);
     if(info?.kind==='channel') return this.dialogs.hasRights(Math.abs(peerId),'delete_messages');
     if(info?.kind==='system') return false;
+    if(info?.kind==='saved') return true;
     return Boolean(message?.pFlags?.out);
   }
 }
