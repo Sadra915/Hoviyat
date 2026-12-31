@@ -576,7 +576,7 @@ assert.ok(managerBridge.includes("'getCachedFullUser'")&&managerBridge.includes(
 assert.ok(profileAdapter.includes('async updateProfile(')&&profileAdapter.includes('async uploadProfilePhoto(')&&profileAdapter.includes("storage.from('avatars')"),'HOVIYAT profile edits and avatar uploads must use the authenticated profiles row and avatars Storage bucket');
 assert.ok(profilePatchSource.includes('preserve edited avatar image blobs for HOVIYAT Storage uploads')
   &&profilePatchSource.includes('fileBlob: resultPayload.blob')
-  &&profilePatchSource.includes('uploadProfilePhoto({fileBlob,videoBlob,videoStartTs})')
+  &&profilePatchSource.includes('uploadProfilePhoto({fileBlob,videoBlob,videoStartTs} as any)')
   &&profilePatchSource.includes('if(profileSaved && !photoUploadFailed) tab.close()'),'HOVIYAT Edit Profile must upload edited blobs directly and wait for saves before closing');
 assert.ok(profilePatchSource.includes('name="TelegramBusiness"')&&profilePatchSource.includes('name="ChatAutomation.Title"')
   &&profilePatchSource.includes('<Show when={!isHoviyatMode}>'),'unsupported Telegram Business surfaces must be hidden in HOVIYAT mode rather than invoking nonexistent backend methods');
