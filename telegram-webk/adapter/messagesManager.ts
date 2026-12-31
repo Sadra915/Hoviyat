@@ -33,7 +33,23 @@ type SavedMessageRow={
   note:string;created_at:string;
   chat_id?:string;reply_to?:string|null;reactions?:any;
 };
-type HoviyatMessageRow=ChatMessageRow|GroupMessageRow|ChannelPostRow|SavedMessageRow;
+type HoviyatMessageRow=(ChatMessageRow|GroupMessageRow|ChannelPostRow|SavedMessageRow)&{
+  type:string;
+  sender_id:string|null;
+  body:string|null;
+  media_url:string|null;
+  duration:number|null;
+  waveform:any;
+  reactions:any;
+  created_at:string;
+  reply_to:string|null;
+  edited_at?:string|null;
+  forwarded_from_peer_id?:number|null;
+  forwarded_from_message_id?:string|null;
+  forwarded_from_sender_id?:string|null;
+  forwarded_from_sender_name?:string|null;
+  forwarded_at?:string|null;
+};
 type IdentityRow={message_id:number|string;message_uuid:string;message_type:string};
 type PeerIdentityRow={entity_uuid:string;peer_id:number|string};
 type ReadMarkers={readInboxMaxId:number;readOutboxMaxId:number};
@@ -145,15 +161,16 @@ export class HoviyatMessagesManager {
     if(info.kind==='saved') {
       const {data,error}=await this.supabase.rpc('get_saved_messages',{p_limit:500});
       if(error) throw error;
-      const eligible=((data||[]) as SavedMessageRow[])
+      const savedRows=(data||[]) as SavedMessageRow[];
+      const eligible=savedRows
         .filter(row=>!before||Date.parse(row.created_at)<Date.parse(before))
         .sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at));
       const rows=eligible.slice(-limit).map(row=>({
         ...row,
         type:String(row.message_type||'text'),
         sender_id:String(row.sender_id||info.entityUuid),
-        reply_to:null,
-        reactions:{},
+        reply_to:null as string|null,
+        reactions:row.waveform?{}:{},
         waveform:row.waveform||[]
       })) as unknown as HoviyatMessageRow[];
       return {kind:'saved',conversationKey:info.entityUuid,rows};
