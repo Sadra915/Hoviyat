@@ -608,10 +608,15 @@ export class HoviyatMessagesManager {
       from_name:forwardedChannelTitle||row.forwarded_from_sender_name||undefined,
       date:unixDate(row.forwarded_at||row.created_at)
     }:undefined;
+    const topicUuid=String((row as any).topic_id||'');
+    const topic=topicUuid&&conversation?.kind==='group'
+      ? [...(this.dialogs.getForumTopicsCacheIfExists(peerId)?.topics?.values()||[])].find((item:any)=>item.hoviyat_topic_uuid===topicUuid)
+      : undefined;
+    const inboxReadMaxId=topic?Number(topic.read_inbox_max_id||0):(this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0);
     const pFlags:any={
       out:isOutgoing||undefined,
       is_outgoing:isOutgoing||undefined,
-      unread:hasInboxReadCursor&&!isOutgoing&&messageId>(this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0)?true:undefined
+      unread:hasInboxReadCursor&&!isOutgoing&&messageId>inboxReadMaxId?true:undefined
     };
 
     if(row.type==='service') {
@@ -1532,6 +1537,8 @@ export class HoviyatMessagesManager {
           p_group_id:info.entityUuid,p_topic_id:threadId,p_unread:true
         });
         if(error) throw error;
+        const topic=this.dialogs.getForumTopic(peerId,threadId);
+        if(topic) topic.pFlags={...(topic.pFlags||{}),unread_mark:true};
       }
       rootScope.dispatchEvent('history_reload',peerId as any);
       return;
@@ -1558,6 +1565,7 @@ export class HoviyatMessagesManager {
       const topic=await this.dialogs.getForumTopicOrReload(peerId,threadId);
       if(topic) {
         topic.unread_count=0;
+        topic.read_inbox_max_id=Number(topic.top_message||topic.read_inbox_max_id||0);
         delete topic.pFlags?.unread_mark;
       }
       rootScope.dispatchEvent('history_reload',peerId as any);
@@ -1591,17 +1599,23 @@ export class HoviyatMessagesManager {
   async readMessages(peerId:number,_messageIds:number[]):Promise<void> {
     await this.readHistory({peerId});
   }
-  getInboxReadMaxId(peerId:number):number {
+  getInboxReadMaxId(peerId:number,threadId?:number):number {
+    if(threadId&&this.dialogs.isForum(peerId)) {
+      const topic=this.dialogs.getForumTopic(peerId,Number(threadId));
+      return Number(topic?.read_inbox_max_id||0);
+    }
     return this.readMarkersByPeer.get(peerId)?.readInboxMaxId||0;
   }
-  getReadMaxIdIfUnread(peerId:number):number {
-    const readMaxId=this.getInboxReadMaxId(peerId);
+  getReadMaxIdIfUnread(peerId:number,threadId?:number):number {
+    const topic=threadId&&this.dialogs.isForum(peerId)?this.dialogs.getForumTopic(peerId,Number(threadId)):undefined;
+    const readMaxId=this.getInboxReadMaxId(peerId,threadId);
     if(!readMaxId) return 0;
     const messages=this.messagesByPeer.get(peerId);
     if(!messages?.size) return 0;
     let maxId=0;
     let top:any;
     for(const [id,message] of messages) {
+      if(topic&&(message as any).hoviyat_topic_uuid!==topic.hoviyat_topic_uuid) continue;
       if(id>maxId) { maxId=id; top=message; }
     }
     return !top?.pFlags?.out&&readMaxId<maxId?readMaxId:0;
