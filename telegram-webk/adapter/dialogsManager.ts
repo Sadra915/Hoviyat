@@ -505,6 +505,7 @@ export class HoviyatDialogsManager {
         const topic={
           _:'forumTopic',
           id,
+          hoviyat_topic_uuid:String(row.topic_uuid||''),
           peerId:numericPeer as any,
           peer:{_:'peerChat',chat_id:Math.abs(numericPeer)},
           title:String(row.title||'موضوع'),
