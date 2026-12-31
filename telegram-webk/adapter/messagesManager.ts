@@ -1061,7 +1061,7 @@ export class HoviyatMessagesManager {
   }
 
   async saveMessage(messageOrOptions:any,note=''):Promise<any> {
-    const message=messageOrOptions?.message||messageOrOptions;
+    const message=messageOrOptions?.message&&typeof messageOrOptions.message==='object'?messageOrOptions.message:messageOrOptions;
     const peerId=Number(message?.peerId??messageOrOptions?.peerId);
     const mid=Number(message?.mid??messageOrOptions?.messageId??messageOrOptions?.mid);
     if(!Number.isSafeInteger(peerId)||peerId===0||!Number.isSafeInteger(mid)||mid<=0) {
@@ -1089,7 +1089,7 @@ export class HoviyatMessagesManager {
   }
 
   async unsaveMessage(messageOrOptions:any):Promise<void> {
-    const message=messageOrOptions?.message||messageOrOptions;
+    const message=messageOrOptions?.message&&typeof messageOrOptions.message==='object'?messageOrOptions.message:messageOrOptions;
     const peerId=Number(message?.peerId??messageOrOptions?.peerId);
     const sourceType=String(message?.hoviyat_saved_source_type||'');
     const sourceId=String(message?.hoviyat_saved_source_id||'');
