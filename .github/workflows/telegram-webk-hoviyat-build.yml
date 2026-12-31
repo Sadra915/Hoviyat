@@ -4,7 +4,7 @@ name: HOVIYAT Original Web K Supabase Build
 on:
   workflow_dispatch:
   push:
-    branches: [main, hoviyat-economy-notifications, recovery/zip-apk-runtime-audit]
+    branches: [main]
     paths:
       - "telegram-webk/adapter/**"
       - "tests/manager-method-coverage.mjs"
@@ -24,6 +24,10 @@ on:
       - "supabase/migrations/**"
       - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
       - "supabase/functions/hoviyat-device-auth/index.ts"
+      - "archive/legacy-root-pwa/assets/icons/**"
+      - ".gitmodules"
+      - "docs/**"
+      - "README.md"
 
 permissions:
   contents: read
@@ -115,6 +119,7 @@ jobs:
         run: pnpm exec tsc --noEmit
 
       - name: Configure GitHub Pages
+        if: github.ref == 'refs/heads/main' && vars.HOVIYAT_PUBLISH_ENABLED == 'true'
         uses: actions/configure-pages@v5
 
       - name: Build original Web K UI in HOVIYAT mode
@@ -123,7 +128,7 @@ jobs:
           VITE_HOVIYAT_MODE: "true"
           VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
           VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
-        run: pnpm exec vite build --base=/hoviyat-88143/
+        run: pnpm exec vite build --base=/${{ github.event.repository.name }}/
 
       - name: Restore Telegram Web K fonts and static assets
         working-directory: ${{ runner.temp }}/telegram-web-k
@@ -166,18 +171,18 @@ jobs:
           retention-days: 14
 
       - name: Upload GitHub Pages artifact
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && vars.HOVIYAT_PUBLISH_ENABLED == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/telegram-web-k/dist
 
       - name: Deploy HOVIYAT development site
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && vars.HOVIYAT_PUBLISH_ENABLED == 'true'
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: Smoke-test deployed HOVIYAT Telegram Web K site
-        if: github.ref == 'refs/heads/main'
+      - name: Smoke-test deployed HOVIYAT Web Client
+        if: github.ref == 'refs/heads/main' && vars.HOVIYAT_PUBLISH_ENABLED == 'true'
         env:
           HOVIYAT_PAGES_URL: ${{ steps.deployment.outputs.page_url }}
         run: node scripts/smoke-test-hoviyat-pages.mjs
