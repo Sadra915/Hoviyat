@@ -662,7 +662,7 @@ patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (sou
     "window.addEventListener('hoviyat:boot-stage',function(event){stage=String(event.detail||stage);var label=document.getElementById('hoviyat-startup-stage');if(label)label.textContent='مرحله راه‌اندازی: '+stage;if(stage==='phone-auth-screen-mounted'){mounted=true;window.__hoviyatAuthFormMountedAt=Date.now();document.getElementById('hoviyat-startup-loading')?.remove();document.getElementById('hoviyat-startup-failure')?.remove();}if(stage==='ui-mounted'){mounted=true;window.__hoviyatUiMountedAt=Date.now();document.getElementById('hoviyat-startup-loading')?.remove();document.getElementById('hoviyat-startup-failure')?.remove();}});",
     "window.addEventListener('error',function(event){show('JavaScript',String(event.message||'Script error')+' '+String(event.filename||'')+':'+String(event.lineno||''));});",
     "window.addEventListener('unhandledrejection',function(event){var reason=event.reason;show('Promise',reason&&reason.stack||reason&&reason.message||reason);});",
-    "window.setTimeout(function(){if((window.__hoviyatBootStage||'')!=='ui-mounted')show('Startup timeout','رابط اصلی تا ۳۵ ثانیه mount نشد. مرحله آخر: '+(window.__hoviyatBootStage||stage));},35000);",
+    "window.setTimeout(function(){if(!['ui-mounted','phone-auth-screen-mounted'].includes(window.__hoviyatBootStage||''))show('Startup timeout','رابط اصلی تا ۳۵ ثانیه mount نشد. مرحله آخر: '+(window.__hoviyatBootStage||stage));},35000);",
     '})();',
     '</script>'
   ].join(String.fromCharCode(10));
