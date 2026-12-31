@@ -217,6 +217,12 @@ patch('src/lib/lottie/lottieLoader.ts', 'bridge a dedicated HOVIYAT Lottie worke
   return source.replace(marker, replacement);
 });
 
+patch('src/components/wrappers/getPeerTitleText.ts', 'resolve HOVIYAT peer titles through the Supabase manager bridge', (source) => {
+  const marker = '  let {managers = rootScope.managers, useManagers} = options;';
+  if(!source.includes(marker)) throw new Error('Peer title manager-selection anchor changed upstream.');
+  return source.replace(marker, `  let {managers = rootScope.managers, useManagers = import.meta.env.VITE_HOVIYAT_MODE === 'true'} = options;`);
+});
+
 patch('src/lib/langPack.ts', 'use bundled locale strings for deterministic offline HOVIYAT startup', (source) => {
   const marker = '  function setLangCode(langCode: string) {';
   if(!source.includes(marker)) throw new Error('Language-code setter anchor changed upstream.');
