@@ -109,7 +109,20 @@ It failed at the fail-closed dispatch regression test because the test expected 
 
 All nine files are present in the pinned previous-repository snapshot submodule at commit 59c674caedb7c1a0d6dc2ae737a4eab58ccdf6c2. The workflow now initializes only that submodule before running the audit; the audit prefers a local archive file and falls back to the pinned submodule if needed. The workflow now also listens to rebuild/** pushes so the isolated branch can run validation without publishing Pages.
 
-The downstream CI steps from manager method coverage through dependency installation, Vitest, TypeScript, production build and Chromium smoke test did not run in run #40. They remain unverified until the next run completes.
+The subsequent isolated-branch runs fixed the fixture and stale-label assumptions. Run #46 (commit `c98e61d741c369cfb7ad6a70aff09a80a5c32bbf`) completed successfully:
+- HOVIYAT patch audit and fail-closed dispatch test passed;
+- 356/356 declared Bridge method declarations passed the method-coverage test;
+- Story RLS and Secret Chat validation contract tests passed;
+- temporary device-auth probe succeeded and its test account was deleted;
+- 13 Vitest files / 100 tests passed;
+- TypeScript check passed;
+- Vite production build passed in 21.25 seconds;
+- 3,979 public assets (36,772,696 bytes) were restored;
+- HOVIYAT dist identity/manifest/assets verification passed;
+- real Chromium mobile-viewport startup and authenticated profile RPC smoke passed.
+The Chromium boot timeline reached `ui-mounted` at 4,485 ms with no startup/bootstrap failure. GitHub Pages deploy was skipped for the isolated branch. Run details: https://github.com/Sadra915/Hoviyat/actions/runs/52973814048.
+
+This confirms the CI path for the current web build, not complete manager feature parity, a physical Android run, an APK release or production deployment.
 
 ## Outstanding work
 

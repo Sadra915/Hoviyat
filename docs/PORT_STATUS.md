@@ -58,20 +58,45 @@ Project ejftgzrrjttntbsapjgz reported ACTIVE_HEALTHY on PostgreSQL 17.
 
 Supabase Advisors reported 194 SECURITY DEFINER functions executable by authenticated, 22 RLS-enabled tables with no policies, and leaked-password protection disabled. The performance advisor listed 64 unused indexes; the health advisor returned no lints. These are review findings, not proof that each object is exploitable or safe. Review each function's grants, authorization predicates and search_path before making changes. Do not drop indexes based only on the unused-index advisory.
 
-## Release blockers
+## Latest CI validation — 2026-12-31
 
-1. Run the fixed regression audit, then manager coverage tests, RLS tests, Secret Chat contract tests, adapter Vitest, TypeScript, Vite production build and Chromium startup smoke.
-2. Port the 687 pairs without explicit Bridge coverage, prioritizing the unsupported UI surfaces above.
-3. Test the 273 explicitly routed pairs end-to-end; Bridge allowlisting alone does not establish semantic parity.
-4. Audit all 194 exposed SECURITY DEFINER functions and the no-policy RLS tables; verify admin checks, role grants and data ownership.
-5. Reconcile all 169 local migration files against 257 live migration versions before any production migration. Never bootstrap production by replaying the local folder.
-6. Import the verified ZIP source tree and keep the APK as a reference/release asset. The binary uploads are still outstanding.
-7. Complete two-account browser tests, Android build/signing and a physical-device test before claiming release readiness.
+Working branch: `rebuild/source-import-audit-2026-12-31`
+Commit: `c98e61d741c369cfb7ad6a70aff09a80a5c32bbf`
+Workflow run #46: https://github.com/Sadra915/Hoviyat/actions/runs/52973814048
+Conclusion: **success**
+
+Verified in that run:
+- fail-closed dispatch/source patch audit passed;
+- 356 declared Bridge methods have corresponding method declarations;
+- Story RLS migration contract passed;
+- Secret Chat public-key validation contract passed;
+- authenticated device bootstrap probe passed and the temporary account was deleted;
+- 13 Vitest files / 100 tests passed;
+- `tsc --noEmit` passed;
+- Vite production build passed in 21.25 seconds;
+- 3,979 public assets (36,772,696 bytes) were restored;
+- emitted HOVIYAT identity/manifest/asset verifier passed;
+- Chromium startup plus authenticated profile RPC smoke test passed.
+
+Chromium reached `ui-mounted` at 4,485 ms from the boot-event timeline, with empty startup/bootstrap failure fields and a privacy-safe profile RPC response. This is a CI browser test, not a physical Android device benchmark.
+
+The workflow ran on the isolated rebuild branch. Pages publication and production deployment were intentionally skipped because the branch is not `main`.
+
+## Remaining release blockers
+
+1. Port or explicitly classify the 687 manager-method pairs without Bridge coverage; prioritize messages/media, Stories, stickers/animated emoji, wallet/economy, profile/user search and community/group/channel administration.
+2. Complete semantic, role-aware end-to-end tests for the 273 explicitly routed pairs; static Bridge allowlisting does not establish feature parity.
+3. Review all 194 exposed SECURITY DEFINER grants and the function bodies/authorization call paths. Review the 22 RLS/no-policy tables and Edge Function, Storage and Realtime authorization.
+4. Reconcile all 169 local migrations against 257 live migration versions before any production migration. Never bootstrap production by replaying the local folder.
+5. Import the verified ZIP source tree and APK binaries into the destination through a binary-capable Git or Release upload path; these source binaries are still outstanding.
+6. Complete two-account browser tests, Android APK build/signing, and physical-device regression before claiming release readiness.
 
 ## Security and protocol limits
 
 The Secret Chat adapter currently uses P-256 ECDH, HKDF and AES-GCM with manual fingerprint trust. It is not complete Signal Protocol / Double Ratchet and must not be marketed as independently audited end-to-end encryption. Never place service-role credentials, JWT signing secrets, VAPID private keys, TURN credentials or private E2EE keys in the browser, APK or repository.
 
-## Workflow issue identified
+## CI regression fixes retained
 
-Run #40 on main completed the source fetch, HOVIYAT patch and manager inventory, then failed in patch-audit because the test expected nine legacy-root files in the new repository's partial archive. All nine exist in the pinned previous-repository submodule. The build workflow is updated to initialize only that submodule and the test now reads the pinned fallback when a file is absent from the new archive. The rebuild branch is included in push triggers so this fix can be validated independently of production Pages deployment.
+The first CI failure came from regression fixtures that were present only in the pinned previous HOVIYAT snapshot. The isolated branch initializes the exact pinned submodule and reads a fallback only when a file is missing locally. The Story RLS snapshot was restored to `docs/`. The Secret Chat audit uses the same pinned fallback for its legacy PWA files.
+
+The next failures were stale static-test assumptions: the Pages smoke-test step had been renamed in the workflow, and the dist verifier did not strip the new `/Hoviyat/` GitHub Pages base path. The assertion now matches the actual smoke-test step; the verifier derives the base path from the built Vite entry and normalizes JS/CSS/manifest/icon paths. All of these checks passed in workflow run #46. No test was disabled to obtain the successful run.

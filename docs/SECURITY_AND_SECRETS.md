@@ -34,3 +34,22 @@ The currently imported Secret Chat adapter is not to be described as fully equiv
 - multi-device behavior and security tests.
 
 No production cryptographic keys are transferred into this repository.
+
+## Supabase Advisor triage detail — 2026-12-31
+
+The live Advisor snapshot reported:
+- 194 SECURITY DEFINER functions executable by `authenticated`;
+- 22 RLS-enabled tables with no row policies;
+- leaked-password protection disabled;
+- 64 unused-index notices from the performance advisor;
+- no health-advisor lints.
+
+Additional read-only SQL inspection of the same snapshot found:
+- all 194 exposed SECURITY DEFINER functions had a function-level `search_path` configuration;
+- 173 referenced `auth.uid()`;
+- 34 functions were named `admin_*`; 33 contained a direct admin-helper predicate in their body. The remaining `admin_revoke_session` used an explicit enabled superadmin allowlist check and rejected self-session revocation;
+- all 22 RLS/no-policy tables denied direct SELECT/INSERT/UPDATE/DELETE grants to both `anon` and `authenticated` in the checked privilege snapshot.
+
+These counts are triage evidence, not a certification of all authorization paths. A function can delegate authorization to another helper; review transitive calls, grants, fixed search_path, dynamic SQL, ownership and data access for each RPC before release. Tables without direct grants may still be reachable through a SECURITY DEFINER function or Edge Function, so review those entrypoints separately. Do not remove indexes solely from the unused-index advisory.
+
+No production DDL, RLS policy, function grant or data was changed during this audit.
