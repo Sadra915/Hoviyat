@@ -61,6 +61,12 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         savedRows.unshift(row);
         return {data:row,error:null};
       }
+      case 'hoviyat_update_saved_note': {
+        const row=savedRows.find(item=>item.id===args.p_saved_row_id);
+        if(!row||row.source_type!=='note') return {data:null,error:{message:'not editable'}};
+        row.body=args.p_body;
+        return {data:row,error:null};
+      }
       case 'hoviyat_add_saved_note': {
         const row={
           id:'00000000-0000-4000-8000-000000000606',user_id:SELF_UUID,
@@ -775,6 +781,14 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(note?.hoviyat_saved_message_id).toBe('00000000-0000-4000-8000-000000000607');
     expect(note?.peerId).toBe(17);
     expect(rpc).toHaveBeenCalledWith('hoviyat_add_saved_note',{p_body:'A private note'});
+    expect(manager.canEditMessage(note as any)).toBe(true);
+    expect(manager.canDeleteMessage(note as any)).toBe(true);
+
+    await manager.editMessage(note as any,'Edited private note');
+    expect(rpc).toHaveBeenCalledWith('hoviyat_update_saved_note',{
+      p_saved_row_id:'00000000-0000-4000-8000-000000000606',p_body:'Edited private note'
+    });
+    expect(manager.getMessageByPeer(17,result.history[0])?.message).toBe('Edited private note');
 
     await manager.deleteMessages(17,[result.history[0]]);
     expect(rpc).toHaveBeenCalledWith('unsave_message',{
