@@ -298,8 +298,8 @@ assert.ok(messages.includes("VITE_HOVIYAT_MODE === 'true') return;"),'Telegram s
 assert.ok(adsToggle.includes('return null'),'premium sponsored-ad toggle must be removed');
 assert.ok(aboutAd.includes('function showAboutAdPopup'),'ads explainer must be removed');
 assert.ok(html.includes('<title>هویت</title>'),'browser title must be HOVIYAT');
-assert.ok(!html.includes('{{url}}')&&!html.includes('{{origin}}')&&html.includes('property="og:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/hoviyat-88143/"'),'canonical, OpenGraph and Twitter metadata must replace the real upstream placeholders with HOVIYAT URLs');
-assert.ok(html.includes('property="og:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/hoviyat-88143/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/hoviyat-88143/"'),'canonical, OpenGraph and Twitter metadata must all point to HOVIYAT');
+assert.ok(!html.includes('{{url}}')&&!html.includes('{{origin}}')&&html.includes('property="og:url" content="https://sadra915.github.io/Hoviyat/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/Hoviyat/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/Hoviyat/"'),'canonical, OpenGraph and Twitter metadata must replace the real upstream placeholders with HOVIYAT URLs');
+assert.ok(html.includes('property="og:url" content="https://sadra915.github.io/Hoviyat/"')&&html.includes('property="twitter:url" content="https://sadra915.github.io/Hoviyat/"')&&html.includes('rel="canonical" href="https://sadra915.github.io/Hoviyat/"'),'canonical, OpenGraph and Twitter metadata must all point to HOVIYAT');
 
 assert.ok(logo.includes('#f47721')&&logo.includes('>ه</text>'),'HOVIYAT orange logo asset must be installed');
 assert.ok(avatar.includes('hoviyat-service-avatar')&&avatar.includes('SERVICE_PEER_ID')&&avatar.includes('HOVIYAT_SERVICE_LOGO'),'service avatar must render the bundled HOVIYAT logo');
@@ -440,7 +440,7 @@ assert.ok(bridge.includes("'setThemeParams'")&&themeAdapter.includes('setThemePa
 const startupPatch=repoRead('scripts/patch-telegram-web-k.mjs');
 assert.ok(startupPatch.includes("value = value.replace(/telegram/gi, 'HOVIYAT');"),'English UI brand replacement must be case-insensitive');
 assert.ok(startupPatch.includes(String.raw`"        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');"`),'downloaded locale patch must preserve the \b regex boundary in generated TypeScript instead of inserting a backspace character');
-assert.ok(startupPatch.includes(`source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');`),'the generated Vite document canonical URL must be rewritten from the upstream domain to HOVIYAT');
+assert.ok(startupPatch.includes("const repository = (process.env.GITHUB_REPOSITORY || 'Sadra915/Hoviyat').trim();")&&startupPatch.includes('const hoviyatPublicUrl = `https://${repositoryOwner.toLowerCase()}.github.io/${repositoryName}/`;')&&startupPatch.includes("source = source.replaceAll('https://web.telegram.org/k/', hoviyatPublicUrl);"),'canonical/OpenGraph/Twitter URLs must derive from the independent HOVIYAT destination repository');
 assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
 
 const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'");

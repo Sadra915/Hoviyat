@@ -613,16 +613,18 @@ patch('src/components/popups/reportAd.tsx', 'remove only sponsored-ad reporting 
 patch('index.html', 'replace Telegram browser branding with HOVIYAT brand', (source) => {
   source = source.replaceAll('{{title}}', 'هویت');
   source = source.replaceAll('{{description}}', 'پیام‌رسان هویت؛ گفت‌وگو، گروه‌ها و کانال‌ها');
-  const hoviyatPublicUrl='https://sadra915.github.io/hoviyat-88143/';
+  const repository = (process.env.GITHUB_REPOSITORY || 'Sadra915/Hoviyat').trim();
+  const [repositoryOwner, repositoryName] = repository.split('/');
+  if(!repositoryOwner || !repositoryName) throw new Error('GITHUB_REPOSITORY must be supplied as owner/repository.');
+  const hoviyatPublicUrl = `https://${repositoryOwner.toLowerCase()}.github.io/${repositoryName}/`;
   source = source.replaceAll('{{url}}', hoviyatPublicUrl);
   source = source.replaceAll('{{origin}}', hoviyatPublicUrl);
   if(source.includes('{{url}}')||source.includes('{{origin}}')) throw new Error('Unresolved upstream sharing metadata placeholder in HOVIYAT HTML.');
   source = source.replaceAll('https://telegram.org/apps', '/');
-  // Replace all canonical/social origin variants, not only the rel=canonical link.
-  // The upstream OpenGraph and Twitter URL tags otherwise continue advertising Telegram.
-  source = source.replaceAll('https://web.telegram.org/k/', 'https://sadra915.github.io/hoviyat-88143/');
-  source = source.replaceAll('https://web.telegram.org/', 'https://sadra915.github.io/hoviyat-88143/');
-  source = source.replace('href="https://web.telegram.org/"', 'href="https://sadra915.github.io/hoviyat-88143/"');
+  // Canonical, OpenGraph and Twitter origins follow the independent destination repository.
+  source = source.replaceAll('https://web.telegram.org/k/', hoviyatPublicUrl);
+  source = source.replaceAll('https://web.telegram.org/', hoviyatPublicUrl);
+  source = source.replace('href="https://web.telegram.org/"', `href="${hoviyatPublicUrl}"`);
   if(source.includes('https://web.telegram.org/')) {
     throw new Error('Upstream canonical/social metadata remained in the HOVIYAT document.');
   }
