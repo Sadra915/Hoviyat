@@ -1762,7 +1762,7 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     "          type=\"button\"",
     "          class=\"hoviyat-stories-center-shortcut\"",
     "          onClick={() => { void openHoviyatStoriesCenter().catch(error => console.error('[HOVIYAT] Stories:', error)); }}",
-    "          style={{display:'block',margin:'4px 12px 10px',padding:'8px 12px',border:'1px solid #ffffff24',borderRadius:'12px',background:'#242b37',color:'#ffffff',cursor:'pointer',font:'inherit'}}",
+    "          style={{display:'block',margin:'4px 12px 10px',padding:'8px 12px',border:'1px solid #ffffff24','border-radius':'12px',background:'#242b37',color:'#ffffff',cursor:'pointer',font:'inherit'}}",
     "        >",
     "          استوری‌های هویت",
     "        </button>",
