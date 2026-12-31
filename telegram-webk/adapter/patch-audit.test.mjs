@@ -558,6 +558,13 @@ const routedObjectMethods=[
     targetManager:'notificationsManager',
     targetMethod:'togglePeerMute',
     bridgeRoute:"if(methodName==='toggleDialogsMute') {"
+  },
+  {
+    sourceManager:'appMessagesManager',
+    method:'setDialogsPinned',
+    targetManager:'filtersManager',
+    targetMethod:'toggleDialogsPin',
+    bridgeRoute:"if(methodName==='setDialogsPinned') {"
   }
 ];
 for(const [manager,file] of objectManagerCoverage) {
