@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
-const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>},dispatchState:vi.fn(async()=>undefined)}));
+const backend=vi.hoisted(()=>({state:{filtersArr:[] as any[],pinnedOrders:{} as Record<string,number[]>,unreadMarks:{} as Record<string,boolean>},dispatchState:vi.fn(async()=>undefined)}));
 const dialogEvents=vi.hoisted(()=>({dispatchEvent:vi.fn()}));
 vi.mock('./stateStore',()=>({readHoviyatState:()=>backend.state,dispatchHoviyatStateManager:backend.dispatchState}));
 vi.mock('@lib/rootScope',()=>({default:{dispatchEvent:dialogEvents.dispatchEvent}}));
@@ -19,7 +19,8 @@ describe('HOVIYAT dialog folders and pin order',()=>{
         pFlags:{contacts:true},
         includePeerIds:[],excludePeerIds:[],pinnedPeerIds:[-7,42]
       }],
-      pinnedOrders:{0:[-9,42]}
+      pinnedOrders:{0:[-9,42]},
+      unreadMarks:{}
     };
     manager=new HoviyatDialogsManager({} as any,{isBot:(id:number)=>id===99,isContact:(id:number)=>id===42} as any);
     const internals=manager as any;
