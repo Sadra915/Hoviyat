@@ -181,6 +181,7 @@ try {
   try {
     await page.waitForFunction(()=>{
       return window.__hoviyatBootStage==='ui-mounted'
+        || window.__hoviyatBootStage==='phone-auth-screen-mounted'
         || Boolean(document.getElementById('hoviyat-bootstrap-error'))
         || Boolean(document.getElementById('hoviyat-startup-failure'));
     },null,{timeout:65000});
@@ -216,6 +217,34 @@ try {
       .slice(-80)
   }));
 
+  if(state.stage==='phone-auth-screen-mounted') {
+    const phoneAuth=page.locator('#hoviyat-phone-auth');
+    await phoneAuth.waitFor({state:'visible',timeout:5000});
+    const phone=phoneAuth.locator('input[type="tel"]');
+    const password=phoneAuth.locator('input[type="password"]');
+    const switcher=phoneAuth.locator('button[type="button"]');
+    await phone.waitFor({state:'visible',timeout:5000});
+    await password.waitFor({state:'visible',timeout:5000});
+    await switcher.click();
+    const username=phoneAuth.locator('input[autocomplete="username"]');
+    await username.waitFor({state:'visible',timeout:5000});
+    if(!(await username.isVisible())) throw new Error('HOVIYAT signup mode did not reveal the username field.');
+    await switcher.click();
+    if(await username.isVisible()) throw new Error('HOVIYAT login mode did not hide the signup-only username field.');
+    const authProbe=await phoneAuth.evaluate(element=>({
+      title:(element.querySelector('h1')?.textContent||'').trim(),
+      phoneVisible:Boolean(element.querySelector('input[type="tel"]')),
+      passwordVisible:Boolean(element.querySelector('input[type="password"]')),
+      signupFieldHidden:getComputedStyle(element.querySelector('input[autocomplete="username"]').parentElement).display==='none',
+      errorText:(element.querySelector('[role="status"]')?.textContent||'').trim()
+    }));
+    if(!authProbe.title.includes('هویت')||!authProbe.phoneVisible||!authProbe.passwordVisible||!authProbe.signupFieldHidden) {
+      await page.screenshot({path:join(screenshotDir,'hoviyat-webk-phone-auth-screen-failure.png'),fullPage:true}).catch(()=>undefined);
+      throw new Error('HOVIYAT phone/password auth screen did not render correctly. '+JSON.stringify(authProbe));
+    }
+    if(pageErrors.length) throw new Error('HOVIYAT phone auth screen raised browser errors: '+pageErrors.join('\\n'));
+    console.log('[HOVIYAT] Phone/password login and signup screen smoke passed:',JSON.stringify(authProbe));
+  } else {
   if(state.stage!=='ui-mounted') {
     await page.screenshot({path:join(screenshotDir,'hoviyat-webk-startup-failure.png'),fullPage:true}).catch(()=>undefined);
     throw new Error('HOVIYAT did not mount. '+JSON.stringify(state)+'\nBrowser errors:\n'+pageErrors.join('\n')+'\nBrowser console:\n'+browserConsole.slice(-120).join('\n')+'\nObserved requests:\n'+observedRequests.slice(-120).join('\n')+'\nFailed requests:\n'+failedRequests.join('\n')+'\nHTTP error responses:\n'+failedResponses.join('\n')+'\nPreview:\n'+serverLogs.slice(-3000));
@@ -472,6 +501,7 @@ try {
   }
   console.log('[HOVIYAT] Main menu -> Settings -> Privacy/Security interaction passed:',JSON.stringify(settingsDiagnostics));
 
+  }
 
 } finally {
   if(browser) await browser.close();
