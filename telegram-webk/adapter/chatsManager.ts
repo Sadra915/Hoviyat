@@ -241,8 +241,8 @@ export class HoviyatChatsManager {
     const about=String(options?.about||'');
     if(!title) throw new Error('HOVIYAT_CHANNEL_TITLE_REQUIRED');
     if(options?.megagroup||options?.broadcast===false) {
+      if(options?.forum) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
       const created=await this.createChat(title,[]);
-      if(options?.forum) await this.toggleForum(-created.chatId,true);
       if(about) await this.editAbout(-created.chatId,about);
       return created.chatId;
     }
@@ -586,13 +586,15 @@ export class HoviyatChatsManager {
     await this.updateSettings(chatId,{join_approval:enabled});
   }
   async toggleForum(chatId:unknown,enabled:boolean):Promise<void> {
-    await this.updateSettings(chatId,{is_forum:enabled});
+    if(enabled) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
+    await this.updateSettings(chatId,{is_forum:false,view_forum_as_messages:false});
   }
   async toggleAntiSpam(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{anti_spam_enabled:enabled});
   }
   async toggleViewForumAsMessages(chatId:unknown,enabled:boolean):Promise<void> {
-    await this.updateSettings(chatId,{view_forum_as_messages:enabled});
+    if(enabled) throw new Error('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
+    await this.updateSettings(chatId,{view_forum_as_messages:false});
   }
   async toggleAutotranslation(chatId:unknown,enabled:boolean):Promise<void> {
     await this.updateSettings(chatId,{autotranslation_enabled:enabled});
