@@ -456,7 +456,9 @@ export class HoviyatDialogsManager {
         deletedTopics:new Set<number>(),
         getTopicPromises:new Map<number,Promise<any>>(),
         index:{
-          search:(query:string)=>[...topics.values()].filter((topic:any)=>String(topic.title||'').toLocaleLowerCase().includes(String(query||'').toLocaleLowerCase()))
+          values:new Map<number,string>(),
+          indexObject:(id:number,title:string)=>{cache?.index?.values?.set(Number(id),String(title||''));},
+          search:(query:string)=>new Set([...((cache?.index?.values||new Map()).entries())].filter(([,title]:any)=>String(title).toLocaleLowerCase().includes(String(query||'').toLocaleLowerCase())).map(([id]:any)=>Number(id)))
         }
       };
       this.forumTopicsCacheByPeer.set(peerId,cache);
@@ -507,6 +509,7 @@ export class HoviyatDialogsManager {
           }
         };
         cache.topics.set(id,topic);
+        cache.index.indexObject(id,topic.title);
       }
       this.forumTopicsLoaded.add(numericPeer);
       const dialog=this.dialogs.get(numericPeer);
@@ -532,6 +535,8 @@ export class HoviyatDialogsManager {
   async getForumTopicOrReload(peerId:number,topicId:number):Promise<any> {
     const current=this.getForumTopic(peerId,topicId);
     if(current) return current;
+    const cache=this.forumTopicsCacheByPeer.get(Number(peerId));
+    if(cache?.deletedTopics?.has(Number(topicId))) return undefined;
     await this.getForumTopics(peerId,true);
     return this.getForumTopic(peerId,topicId);
   }
@@ -555,11 +560,19 @@ export class HoviyatDialogsManager {
     return ()=>cache.temporaryTopics.delete(id);
   }
   processTopics(peerId:number,result:any):any {
-    if(Array.isArray(result)) {
-      const cache=this.forumCache(Number(peerId));
-      for(const topic of result) cache.topics.set(Number(topic.id),topic);
-      this.forumTopicsLoaded.add(Number(peerId));
+    const values=Array.isArray(result)?result:(Array.isArray(result?.topics)?result.topics:[]);
+    const cache=this.forumCache(Number(peerId));
+    for(const topic of values) {
+      if(topic?._==='forumTopic'||topic?.id) {
+        const id=Number(topic.id);
+        if(Number.isSafeInteger(id)&&id>0) {
+          topic.peerId=Number(peerId);
+          cache.topics.set(id,topic);
+          cache.index.indexObject(id,String(topic.title||''));
+        }
+      }
     }
+    if(values.length||result?.topics) this.forumTopicsLoaded.add(Number(peerId));
     return result;
   }
   async processTopicsPromise(peerId:number,promise:Promise<any>):Promise<any> {
@@ -723,7 +736,22 @@ export class HoviyatDialogsManager {
     const order=filter?.pinnedPeerIds??state.pinnedOrders?.[filterId]??[];
     return Array.isArray(order)?order.map(Number):[];
   }
-  getFolderDialogs(filterId=0):Dialog.dialog[] {
+  getFolderDialogs(filterId=0):any[] {
+    if(Number(filterId)<0) {
+      const cache=this.forumTopicsCacheByPeer.get(Number(filterId));
+      const topics=cache?[...cache.topics.values()].filter((topic:any)=>!topic.pFlags?.hidden):[];
+      const position=new Map<number,number>();
+      topics.filter((topic:any)=>topic.pFlags?.pinned).forEach((topic:any)=>position.set(Number(topic.id),position.size));
+      return topics.sort((a:any,b:any)=>{
+        const ai=position.get(Number(a.id)),bi=position.get(Number(b.id));
+        if(ai!==undefined||bi!==undefined) {
+          if(ai===undefined) return 1;
+          if(bi===undefined) return -1;
+          return ai-bi;
+        }
+        return Number(b.date||0)-Number(a.date||0);
+      });
+    }
     const all=this.getAllDialogs();
     let dialogs:Dialog.dialog[];
     if(filterId===1) dialogs=[];
@@ -758,7 +786,18 @@ export class HoviyatDialogsManager {
     const folder=this.getFolder(filterId);
     return {unreadUnmutedCount:folder.unreadUnmutedPeerIds.size,unreadCount:folder.unreadPeerIds.size,unreadMentionsCount:0};
   }
-  isDialogsLoaded():boolean { return this.loaded; }
+  getFilterType(filterId:number):number {
+    if(Number(filterId)<0) return 1;
+    if(this.currentSelfPeerId&&Number(filterId)===this.currentSelfPeerId) return 2;
+    return 0;
+  }
+  isVirtualFilter(filterId:number):boolean { return this.getFilterType(Number(filterId))!==0; }
+  isFilterIdForForum(filterId:number):boolean { return Number(filterId)<0&&this.isForum(Number(filterId)); }
+  getFilterIdForForum(topic:any):number { return Number(topic?.peerId||0); }
+  isDialogsLoaded(filterId=0):boolean {
+    if(Number(filterId)<0) return this.forumTopicsLoaded.has(Number(filterId));
+    return this.loaded;
+  }
   isDialogPinned(peerId:number,filterId:number):boolean {
     return this.getPinnedOrderForFilter(filterId).includes(Number(peerId));
   }
