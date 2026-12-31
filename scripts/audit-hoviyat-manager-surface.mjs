@@ -60,6 +60,7 @@ const managerMethodExports=[
   ['appBoostsManager','HOVIYAT_APP_BOOST_METHODS'],
   ['appChatInvitesManager','HOVIYAT_APP_CHAT_INVITE_METHODS'],
   ['appProfileManager','HOVIYAT_APP_PROFILE_METHODS'],
+  ['appBusinessManager','HOVIYAT_APP_BUSINESS_METHODS'],
   ['appStoriesManager','HOVIYAT_APP_STORIES_METHODS'],
   ['appEmojiManager','HOVIYAT_APP_EMOJI_METHODS'],
   ['appSeamlessLoginManager','HOVIYAT_APP_SEAMLESS_LOGIN_METHODS'],
