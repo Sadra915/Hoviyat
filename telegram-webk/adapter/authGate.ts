@@ -88,9 +88,9 @@ function showHoviyatPhoneAuthScreen(initialMode:'login'|'signup'|'link'='login')
     const root=document.createElement('main');
     root.id='hoviyat-phone-auth';
     root.dir='rtl';
-    root.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:auto;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 0%,#3b281d 0%,#171717 55%,#111 100%);color:#fff;font-family:system-ui,Tahoma,sans-serif';
+    root.style.cssText='position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:auto;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 0%,#303b59 0%,#171827 58%,#10131f 100%);color:#fff;font-family:system-ui,Tahoma,sans-serif';
     const card=document.createElement('section');
-    card.style.cssText='width:min(100%,420px);box-sizing:border-box;padding:28px 24px;border:1px solid #ffffff1a;border-radius:26px;background:#24201d;box-shadow:0 24px 80px #0008';
+    card.style.cssText='width:min(100%,420px);box-sizing:border-box;padding:28px 24px;border:1px solid #ffffff1a;border-radius:26px;background:#202638;box-shadow:0 24px 80px #0008';
     const logo=document.createElement('div');
     logo.textContent='ه';
     logo.style.cssText='display:grid;place-items:center;width:68px;height:68px;margin:0 auto 16px;border-radius:22px;background:linear-gradient(135deg,#ff9a42,#e85a13);font-size:48px;font-weight:900';
@@ -292,7 +292,7 @@ function showHoviyatBootstrapError(error:unknown):void {
   const panel=document.createElement('section');
   panel.id='hoviyat-bootstrap-error';
   panel.setAttribute('role','alert');
-  panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#f47721;color:#fff;font-family:system-ui,sans-serif;text-align:center;box-sizing:border-box';
+  panel.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:24px;background:#171827;color:#fff;font-family:system-ui,sans-serif;text-align:center;box-sizing:border-box';
 
   const card=document.createElement('div');
   card.style.cssText='width:min(100%,420px);padding:26px 22px;border-radius:20px;background:#fff;color:#202124;box-shadow:0 12px 40px #0003';
@@ -342,14 +342,33 @@ export async function ensureHoviyatAuthenticated():Promise<boolean> {
     hoviyatMarkBootStage('auth-session-check');
     await hoviyatWithTimeout(ensureHoviyatPhoneIdentity(),'phone-auth',180000);
     hoviyatMarkBootStage('auth-session-ready');
-    await hoviyatWithTimeout(syncHoviyatDeviceSession(),'device-session-sync',12000);
-    hoviyatMarkBootStage('device-session-ready');
-    await hoviyatWithTimeout(recordHoviyatLoginEvent(),'login-event',12000);
-    hoviyatMarkBootStage('login-event-ready');
-    const {initializeDeviceSecurity}=await import('./deviceSecurity');
-    const securityState=await hoviyatWithTimeout(initializeDeviceSecurity(),'device-security',7000);
-    if(securityState.warning) console.warn('[HOVIYAT] screenshot shield initialized fail-closed:',securityState.warning);
-    hoviyatMarkBootStage('device-security-ready');
+    // Session inventory and audit logging must never strand a valid signed-in
+    // user on an empty page. They remain active and are retried by the heartbeat.
+    try {
+      await hoviyatWithTimeout(syncHoviyatDeviceSession(),'device-session-sync',12000);
+      hoviyatMarkBootStage('device-session-ready');
+    } catch(error) {
+      console.warn('[HOVIYAT] device session registration degraded; UI mount continues:',error);
+      hoviyatMarkBootStage('device-session-degraded');
+    }
+    try {
+      await hoviyatWithTimeout(recordHoviyatLoginEvent(),'login-event',12000);
+      hoviyatMarkBootStage('login-event-ready');
+    } catch(error) {
+      console.warn('[HOVIYAT] login audit event unavailable; UI mount continues:',error);
+      hoviyatMarkBootStage('login-event-degraded');
+    }
+    try {
+      const {initializeDeviceSecurity}=await import('./deviceSecurity');
+      const securityState=await hoviyatWithTimeout(initializeDeviceSecurity(),'device-security',7000);
+      if(securityState.warning) console.warn('[HOVIYAT] screenshot shield initialized fail-closed:',securityState.warning);
+      hoviyatMarkBootStage('device-security-ready');
+    } catch(error) {
+      // A security-plugin initialization issue is visible in diagnostics, but
+      // does not invalidate the authenticated session or block the chat UI.
+      console.error('[HOVIYAT] device security initialization failed:',error);
+      hoviyatMarkBootStage('device-security-degraded');
+    }
     hoviyatMarkBootStage('auth-ready');
     startHoviyatSessionHeartbeat();
     return true;
