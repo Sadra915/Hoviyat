@@ -501,6 +501,55 @@ try {
   }
   console.log('[HOVIYAT] Main menu -> Settings -> Privacy/Security interaction passed:',JSON.stringify(settingsDiagnostics));
 
+  // Exercise the real Settings overflow -> Edit Account route. A resolved
+  // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
+  const settingsMore=page.locator('[aria-label="MultiAccount.More"]').last();
+  await settingsMore.waitFor({state:'visible',timeout:10000});
+  await settingsMore.click({timeout:8000});
+  const settingsMenu=page.locator('.btn-menu.active').last();
+  await settingsMenu.waitFor({state:'visible',timeout:8000});
+  const settingsMenuItems=settingsMenu.locator('.btn-menu-item');
+  const editAccountItem=settingsMenuItems.filter({hasText:/Edit account|EditAccount|ویرایش حساب/i}).first();
+  if(!(await editAccountItem.count())) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-edit-profile-menu-missing.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('Settings overflow did not expose the Edit Account action. '+JSON.stringify({
+      menuText:(await settingsMenu.innerText().catch(()=>'')),
+      items:await settingsMenuItems.allInnerTexts().catch(()=>[])
+    }));
+  }
+  await editAccountItem.click({timeout:8000});
+  const editProfile=page.locator('.edit-profile-container');
+  try {
+    await editProfile.waitFor({state:'visible',timeout:15000});
+    await page.locator('.edit-profile-container input[name="first-name"]').waitFor({state:'visible',timeout:8000});
+    await page.locator('.edit-profile-container input[name="bio"]').waitFor({state:'visible',timeout:8000});
+  } catch(error) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-edit-profile-not-mounted.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('Edit Account was clicked but the Edit Profile form did not mount. '+JSON.stringify({
+      stage:await page.evaluate(()=>window.__hoviyatBootStage||'missing'),
+      container:Boolean(await page.locator('.edit-profile-container').count()),
+      visibleText:(await page.locator('#column-left').innerText().catch(()=>'')).slice(0,2000),
+      runtimeErrors:await page.evaluate(()=>window.__hoviyatRuntimeErrors||[]),
+      managerErrors:await page.evaluate(()=>window.__hoviyatManagerNetworkErrors||[])
+    })+'\\n'+(error?.message||String(error)));
+  }
+  const editProfileProbe=await page.evaluate(()=>{
+    const form=document.querySelector('.edit-profile-container');
+    return {
+      mounted:Boolean(form),
+      title:(form?.querySelector('.sidebar-header, .tab-header')?.textContent||'').trim(),
+      firstName:Boolean(form?.querySelector('input[name="first-name"]')),
+      lastName:Boolean(form?.querySelector('input[name="last-name"]')),
+      bio:Boolean(form?.querySelector('input[name="bio"]')),
+      errors:(window.__hoviyatRuntimeErrors||[]).slice(-10)
+    };
+  });
+  if(!editProfileProbe.mounted||!editProfileProbe.firstName||!editProfileProbe.bio||editProfileProbe.errors.length) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-edit-profile-form-failure.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('Edit Profile form mounted with missing fields or runtime errors. '+JSON.stringify(editProfileProbe));
+  }
+  console.log('[HOVIYAT] Settings -> Edit Account -> Edit Profile form interaction passed:',JSON.stringify(editProfileProbe));
+
   }
 
 } finally {
