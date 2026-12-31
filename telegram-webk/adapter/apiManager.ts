@@ -23,6 +23,13 @@ export class HoviyatApiManager {
   getPeerColors(...args:any[]):any { return this.economy.getPeerColors(...args); }
   getPeerProfileColors(...args:any[]):any { return this.economy.getPeerProfileColors(...args); }
 
+  getLimit(name:string):number {
+    // The HOVIYAT profiles.bio column enforces CHECK (char_length(bio) <= 200).
+    // Keep the upstream Edit Profile form's maxlength in sync with the real DB contract.
+    if(name==='bio') return 200;
+    throw new Error('HOVIYAT_UNSUPPORTED_API_LIMIT:'+name);
+  }
+
   getTimezonesList():{_:'help.timezonesList';hash:number;timezones:Array<{
     _:'timezone';id:string;name:string;utc_offset:number
   }>} {
