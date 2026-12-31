@@ -3,6 +3,7 @@ import rootScope from '@lib/rootScope';
 import ChatBackgroundStore from '@lib/chatBackgroundStore';
 import {hoviyatSupabase} from './supabaseClient';
 import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
+import {getAccentPresetsForBase,presetToThemeSettings} from '@config/themePresets';
 
 type WallPaper={_: 'wallPaperNoFile'|'wallPaper';id:number;slug?:string;access_hash?:string;pFlags?:Record<string,boolean>;settings?:any;document?:any;[key:string]:any};
 type WallpaperRow={id:number|string;user_id:string;storage_path:string;file_name:string;mime_type:string;byte_size:number;created_at:string};
@@ -13,6 +14,44 @@ const WALLPAPER_URL_TTL=60*60*24*30;
 const MAX_WALLPAPER_BYTES=15*1024*1024;
 const ALLOWED_WALLPAPER_TYPES=new Set(['image/jpeg','image/png','image/webp']);
 const NO_WALLPAPER:any={_:'wallPaperNoFile',id:0,pFlags:{default:true}};
+
+const HOVIYAT_THEME_BASES=[
+  'baseThemeClassic','baseThemeNight','baseThemeDay','baseThemeTinted'
+] as const;
+
+const HOVIYAT_LOCAL_THEME_PALETTES=[
+  {id:10,title:'هویت آبی',emoticon:'🔵'},
+  {id:11,title:'هویت فیروزه‌ای',emoticon:'🩵'},
+  {id:12,title:'هویت سبز',emoticon:'🟢'},
+  {id:13,title:'هویت صورتی',emoticon:'🩷'},
+  {id:14,title:'هویت نارنجی',emoticon:'🟠'},
+  {id:15,title:'هویت بنفش',emoticon:'🟣'},
+  {id:16,title:'هویت قرمز',emoticon:'🔴'},
+  {id:17,title:'هویت زرد',emoticon:'🟡'},
+  {id:18,title:'هویت خاکستری',emoticon:'⚫'}
+] as const;
+
+function buildHoviyatThemeCatalog():any[] {
+  return HOVIYAT_LOCAL_THEME_PALETTES.map(palette=>{
+    const settings=HOVIYAT_THEME_BASES.map(base=>{
+      const preset=getAccentPresetsForBase(base).find(item=>item.id===palette.id)
+        || (palette.id===18
+          ? {id:18,accent_color:0x6d839e,message_colors:base==='baseThemeNight'?[0x53657b,0x344256]:[0x6d839e]}
+          : getAccentPresetsForBase('baseThemeClassic').find(item=>item.id===palette.id)!);
+      return presetToThemeSettings(preset,base);
+    });
+    return {
+      _:'theme',
+      id:'hoviyat:palette:'+palette.id,
+      access_hash:'',
+      slug:'hoviyat-'+palette.id,
+      title:palette.title,
+      emoticon:palette.emoticon,
+      pFlags:{default:true},
+      settings
+    };
+  });
+}
 
 function wallpaperRowId(id:number|string):number {
   const numeric=Number(id);
@@ -165,9 +204,15 @@ export class HoviyatThemesManager {
   }
 
   async getThemes():Promise<any[]> {
-    // Paid/gifted chat themes are loaded by getUniqueGiftChatThemes and rendered by
-    // the original Web K chat-theme picker; no replacement UI is injected.
-    return [];
+    // HOVIYAT uses a native, bundled catalogue instead of Telegram's cloud account themes.
+    // These are actual themeSettings for every supported base, not display-only tiles.
+    const themes=buildHoviyatThemeCatalog();
+    await dispatchHoviyatStateManager('pushToState',['accountThemes',{
+      _:'account.themes',
+      hash:0,
+      themes
+    }]);
+    return themes;
   }
 
   private chatThemeState():Record<string,any> {
