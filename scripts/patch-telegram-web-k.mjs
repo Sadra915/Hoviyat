@@ -601,6 +601,47 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
   if(!source.includes(uploadCall)) throw new Error('Edit Profile avatar manager call marker changed upstream.');
   source = source.replace(uploadCall,'return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob});');
 
+  const avatarSaveBlock = [
+    "      const {file: fileFn, video: videoFn, videoStartTs, fileBlob, videoBlob} = editPeer.uploadAvatar;",
+    "      const filePromise = fileFn();",
+    "      const videoPromise = videoFn?.();",
+    "      // Surface the upload to the profile's big avatar (progress ring + cancel +",
+    "      // collapse lock) for the duration of the upload.",
+    "      trackAvatarUpload(rootScope.myId, {file: filePromise, video: videoPromise});",
+    "      promises.push(Promise.all([filePromise, videoPromise]).then(([file, video]) => {",
+    "        return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob});",
+    "      }, () => {",
+    "        // swallow cancellation/upload errors so Promise.race below doesn't reject the whole save",
+    "      }));"
+  ].join('\\n');
+  const hoviyatAvatarSaveBlock = [
+    "      const {file: fileFn, video: videoFn, videoStartTs, fileBlob, videoBlob} = editPeer.uploadAvatar;",
+    "      if(isHoviyatMode) {",
+    "        // Native Telegram file upload has no HOVIYAT transport; pass the edited Blob",
+    "        // directly to the authenticated avatars Storage adapter.",
+    "        promises.push(Promise.resolve().then(() => {",
+    "          if(!fileBlob) throw new Error('HOVIYAT_PROFILE_PHOTO_BLOB_REQUIRED');",
+    "          return tab.managers.appProfileManager.uploadProfilePhoto({fileBlob,videoBlob,videoStartTs});",
+    "        }).catch((err) => {",
+    "          photoUploadFailed = true;",
+    "          toastError(err, 'HOVIYAT profile photo upload error:');",
+    "        }));",
+    "      } else {",
+    "        const filePromise = fileFn();",
+    "        const videoPromise = videoFn?.();",
+    "        // Surface the upload to the profile's big avatar (progress ring + cancel +",
+    "        // collapse lock) for the duration of the upload.",
+    "        trackAvatarUpload(rootScope.myId, {file: filePromise, video: videoPromise});",
+    "        promises.push(Promise.all([filePromise, videoPromise]).then(([file, video]) => {",
+    "          return tab.managers.appProfileManager.uploadProfilePhoto({file, video, videoStartTs, fileBlob, videoBlob});",
+    "        }, () => {",
+    "          // swallow cancellation/upload errors so Promise.race below doesn't reject the whole save",
+    "        }));",
+    "      }"
+  ].join('\\n');
+  if(!source.includes(avatarSaveBlock)) throw new Error('Edit Profile avatar upload block changed upstream.');
+  source=source.replace(avatarSaveBlock,hoviyatAvatarSaveBlock);
+
   source = source.replace('<Show when={!hasBirthday()}>','<Show when={!isHoviyatMode && !hasBirthday()}>');
 
   const wrapSection = (marker,description) => {
@@ -625,7 +666,7 @@ patch('src/components/sidebarLeft/tabs/editProfile.tsx', 'use HOVIYAT avatar blo
 
   const raceMarker='    Promise.race(promises).finally(() => {\n      editPeer.nextBtn.removeAttribute(\'disabled\');\n    });';
   if(!source.includes(raceMarker)) throw new Error('Edit Profile save completion marker changed upstream.');
-  source=source.replace(raceMarker,'    Promise.all(promises).finally(() => {\n      if(profileSaved) tab.close();\n      editPeer.nextBtn.removeAttribute(\'disabled\');\n    });');
+  source=source.replace(raceMarker,'    Promise.all(promises).finally(() => {\n      if(profileSaved && !photoUploadFailed) tab.close();\n      editPeer.nextBtn.removeAttribute(\'disabled\');\n    });');
   return source;
 });
 
