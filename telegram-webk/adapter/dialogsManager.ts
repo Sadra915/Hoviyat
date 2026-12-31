@@ -78,7 +78,7 @@ export class HoviyatDialogsManager {
     // Keep native Web K topic listeners in sync with their parent forum dialogs.
     const updates=this.getAllDialogs().map(dialog=>[
       dialog.peerId,
-      {dialog,topics:this.forumTopicsCacheByPeer.get(Number(dialog.peerId))?.topics||new Map()}
+      {dialog,topics:this.forumTopicsCacheByPeer.get(Number(dialog.peerId))?.topics||[]}
     ]);
     rootScope.dispatchEvent('dialogs_multiupdate',updates as any);
   }
