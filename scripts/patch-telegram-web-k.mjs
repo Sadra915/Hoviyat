@@ -202,7 +202,7 @@ patch('src/lib/lottie/lottieLoader.ts', 'bridge a dedicated HOVIYAT Lottie worke
     `          resolve();`,
     `        };`,
     `        const onPort = (_payload:any, source:MessageEventSource, event:MessageEvent) => {`,
-    `          if(source !== worker) return;`,
+    `          if(source !== (worker as unknown as MessageEventSource)) return;`,
     `          finish(undefined,event.ports?.[0]);`,
     `        };`,
     `        const onWorkerError = (event:ErrorEvent) => finish(new Error('HOVIYAT_LOTTIE_WORKER_START_FAILED:'+(event.message||'unknown')));`,
