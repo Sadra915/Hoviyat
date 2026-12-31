@@ -45,7 +45,7 @@ APK در فایل `assets/public/BUILD_INFO.txt` خودش را Preview بصری 
 - 108 جدول عمومی؛ 108/108 دارای RLS
 - 155 policy
 - 255 function عمومی؛ 236 مورد با SECURITY DEFINER
-- 96 trigger
+- 84 non-internal trigger (69 in the public schema)
 - 25 جدول Realtime
 - 9 Storage bucket
 - 10 Edge Function فعال

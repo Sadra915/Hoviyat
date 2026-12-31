@@ -16,7 +16,16 @@ const bridge=read('src/hoviyat/managerBridge.ts');
 const users=read('src/hoviyat/usersManager.ts');
 const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
 
-const repoRead = file => fs.readFileSync(path.resolve(process.cwd(),file),'utf8');
+const repoRead = file => {
+  const primary = path.resolve(process.cwd(),file);
+  if(fs.existsSync(primary)) return fs.readFileSync(primary,'utf8');
+  const legacyPrefix = 'archive/legacy-root-pwa/';
+  if(file.startsWith(legacyPrefix)) {
+    const pinnedReference = path.resolve(process.cwd(),'reference/hoviyat-previous',file);
+    if(fs.existsSync(pinnedReference)) return fs.readFileSync(pinnedReference,'utf8');
+  }
+  throw new Error('Required HOVIYAT regression source is missing: '+file+'. Initialize the pinned reference/hoviyat-previous submodule before running this audit.');
+};
 const legacyGroups=repoRead('archive/legacy-root-pwa/js/groups.js');
 const legacyChannels=repoRead('archive/legacy-root-pwa/js/channels.js');
 const legacyApp=repoRead('archive/legacy-root-pwa/js/app.js');

@@ -4,7 +4,7 @@ name: HOVIYAT Original Web K Supabase Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "rebuild/**"]
     paths:
       - "telegram-webk/adapter/**"
       - "tests/manager-method-coverage.mjs"
@@ -49,6 +49,9 @@ jobs:
     steps:
       - name: Checkout HOVIYAT integration
         uses: actions/checkout@v4
+
+      - name: Restore pinned previous HOVIYAT source snapshot for regression audits
+        run: git submodule update --init --depth 1 reference/hoviyat-previous
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
