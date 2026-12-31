@@ -1,7 +1,0 @@
-[submodule "upstream/telegram-web-k"]
-	path = upstream/telegram-web-k
-	url = https://github.com/TelegramOrg/Telegram-web-k.git
-
-[submodule "reference/hoviyat-previous"]
-	path = reference/hoviyat-previous
-	url = https://github.com/Sadra915/hoviyat-88143.git
