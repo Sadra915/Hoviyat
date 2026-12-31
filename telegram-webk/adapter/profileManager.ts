@@ -499,7 +499,7 @@ export class HoviyatProfileManager {
     const {data:publicData}=this.supabase.storage.from('avatars').getPublicUrl(uploaded.path||objectPath);
     const photoUrl=String(publicData?.publicUrl||'');
     if(!photoUrl) {
-      await this.supabase.storage.from('avatars').remove([objectPath]).catch(()=>undefined);
+      await this.supabase.storage.from('avatars').remove([objectPath]).catch((_error:unknown):void=>undefined);
       throw new Error('HOVIYAT_PROFILE_PHOTO_URL_UNAVAILABLE');
     }
     const {data,error}=await this.supabase.from('profiles')
@@ -508,7 +508,7 @@ export class HoviyatProfileManager {
       .select('id,photo_url')
       .maybeSingle();
     if(error||!data||String((data as any)?.id)!==uid) {
-      await this.supabase.storage.from('avatars').remove([objectPath]).catch(()=>undefined);
+      await this.supabase.storage.from('avatars').remove([objectPath]).catch((_error:unknown):void=>undefined);
       if(error) throw error;
       throw new Error('HOVIYAT_PROFILE_PHOTO_UPDATE_NOT_AUTHORIZED');
     }
