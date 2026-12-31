@@ -551,6 +551,13 @@ const routedObjectMethods=[
     targetManager:'notificationsManager',
     targetMethod:'togglePeerMute',
     bridgeRoute:"if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any);"
+  },
+  {
+    sourceManager:'appMessagesManager',
+    method:'toggleDialogsMute',
+    targetManager:'notificationsManager',
+    targetMethod:'togglePeerMute',
+    bridgeRoute:"if(methodName==='toggleDialogsMute') {"
   }
 ];
 for(const [manager,file] of objectManagerCoverage) {
