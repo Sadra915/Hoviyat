@@ -139,7 +139,7 @@ try {
   console.log('[HOVIYAT] Preview base and main JS entry verified:',JSON.stringify({appUrl,entryUrl:entryUrl.href,entryType,entryCharacters:entryText.length}));
 
   browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
-  const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:1});
+  const page=await browser.newPage({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'});
   const pageErrors=[];
   const failedRequests=[];
   const failedResponses=[];
