@@ -258,6 +258,14 @@ try {
   }
   console.log('[HOVIYAT] Dialog-list skeleton cleared:',JSON.stringify(dialogReadiness));
 
+  // A healthy shell with an empty conversation list still hides the HOVIYAT
+  // identity. The service conversation is expected even for a brand-new account.
+  if(!/هویت|HOVIYAT/i.test(dialogReadiness.chatPageText)) {
+    await page.screenshot({path:join(screenshotDir,'hoviyat-webk-system-chat-missing.png'),fullPage:true}).catch(()=>undefined);
+    throw new Error('HOVIYAT system conversation is not visible in the primary chat list. '+JSON.stringify(dialogReadiness)+'\\nBrowser errors:\\n'+pageErrors.join('\\n')+'\\nConsole:\\n'+browserConsole.slice(-80).join('\\n'));
+  }
+  console.log('[HOVIYAT] HOVIYAT system conversation is visible in the primary chat list.');
+
   const managerDiagnostics=await page.evaluate(()=>({
     managerNetworkErrors:window.__hoviyatManagerNetworkErrors||[],
     criticalConsoleErrors:(window.__hoviyatCriticalErrors||[])
