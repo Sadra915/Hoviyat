@@ -1,0 +1,183 @@
+name: HOVIYAT Original Web K Supabase Build
+
+# Manual runs are available from the default branch. Select hoviyat-economy-notifications when launching.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, hoviyat-economy-notifications, recovery/zip-apk-runtime-audit]
+    paths:
+      - "telegram-webk/adapter/**"
+      - "tests/manager-method-coverage.mjs"
+      - "tests/secret-chat-security-audit.mjs"
+      - "tests/story-rls-audit.mjs"
+      - "index.html"
+      - "scripts/fetch-telegram-web-k.sh"
+      - "scripts/patch-telegram-web-k.mjs"
+      - "scripts/verify-hoviyat-webk-dist.mjs"
+      - "scripts/restore-webk-public-assets.mjs"
+      - "scripts/test-hoviyat-webk-startup.mjs"
+      - "scripts/audit-hoviyat-manager-surface.mjs"
+      - "scripts/smoke-test-hoviyat-pages.mjs"
+      - ".github/workflows/telegram-webk-hoviyat-build.yml"
+      - ".github/workflows/jekyll-gh-pages.yml"
+      - ".github/workflows/static.yml"
+      - "supabase/migrations/**"
+      - "supabase/migrations/*hoviyat_silent_device_bootstrap*"
+      - "supabase/functions/hoviyat-device-auth/index.ts"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Serialize builds per branch so successive commits cannot deploy out of order.
+concurrency:
+  group: hoviyat-webk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  webk-hoviyat:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'github-pages' || 'hoviyat-validation' }}
+      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout HOVIYAT integration
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.18.0"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: "11.16.0"
+          run_install: false
+
+      - name: Validate HOVIYAT patch-script syntax
+        run: node --check scripts/patch-telegram-web-k.mjs
+
+      - name: Fetch pinned original Telegram Web K source
+        run: bash scripts/fetch-telegram-web-k.sh "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Apply HOVIYAT Supabase integration patch
+        run: node scripts/patch-telegram-web-k.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Audit the full upstream UI manager-method surface
+        run: node scripts/audit-hoviyat-manager-surface.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify the fail-closed dispatch boundary
+        run: node telegram-webk/adapter/patch-audit.test.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Verify every declared HOVIYAT manager method has an implementation
+        run: node tests/manager-method-coverage.mjs
+
+      - name: Verify Story privacy RLS migration contract
+        run: node tests/story-rls-audit.mjs
+
+      - name: Verify Secret Chat public-key validation contract
+        run: node tests/secret-chat-security-audit.mjs
+
+      - name: Verify Supabase silent device bootstrap and clean up probe account
+        env:
+          SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: |
+          response="$(curl --silent --show-error --fail-with-body \
+            -X POST "$SUPABASE_URL/functions/v1/hoviyat-device-auth" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{"client":"hoviyat-webk","probe":true}')"
+          node -e 'const r=JSON.parse(process.argv[1]); if(!r.ok || !r.session_issued || !r.account_deleted) { console.error(r); process.exit(1); } console.log("HOVIYAT_DEVICE_AUTH_PROBE_PASS: session issued and probe user deleted");' "$response"
+
+      - name: Install original Web K dependencies
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Supabase adapter unit tests
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec vitest run src/hoviyat/usersManager.test.ts src/hoviyat/profileManager.test.ts src/hoviyat/messagesManager.test.ts src/hoviyat/mediaAttachment.test.ts src/hoviyat/themesManager.test.ts src/hoviyat/secretChatManager.test.ts src/hoviyat/storiesUi.test.ts src/hoviyat/peerSemantics.test.ts src/hoviyat/emojiManager.test.ts src/hoviyat/seamlessLoginManager.test.ts src/hoviyat/timeManager.test.ts src/hoviyat/storiesManager.test.ts src/hoviyat/apiManager.test.ts
+
+      - name: TypeScript validation
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec tsc --noEmit
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Build original Web K UI in HOVIYAT mode
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        env:
+          VITE_HOVIYAT_MODE: "true"
+          VITE_SUPABASE_URL: "https://ejftgzrrjttntbsapjgz.supabase.co"
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_K0vqjyCaDbzwBanNNrr8kg_LJ-L-coq"
+        run: pnpm exec vite build --base=/hoviyat-88143/
+
+      - name: Restore Telegram Web K fonts and static assets
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/restore-webk-public-assets.mjs" public/assets dist/assets
+
+      - name: Verify the emitted HOVIYAT logo, favicon, ads removal and system chat
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: node "$GITHUB_WORKSPACE/scripts/verify-hoviyat-webk-dist.mjs" dist
+
+      - name: Install Chromium for Android-sized startup smoke test
+        working-directory: ${{ runner.temp }}/telegram-web-k
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Run real Chromium HOVIYAT startup smoke test
+        run: node scripts/test-hoviyat-webk-startup.mjs "$RUNNER_TEMP/telegram-web-k"
+
+      - name: Upload startup diagnostic screenshot on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-webk-startup-diagnostics
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload HOVIYAT manager surface audit
+        if: always() && hashFiles('HOVIYAT_MANAGER_SURFACE_AUDIT.json') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-manager-surface-audit
+          path: HOVIYAT_MANAGER_SURFACE_AUDIT.json
+          retention-days: 7
+
+      - name: Upload HOVIYAT-mode original UI build
+        uses: actions/upload-artifact@v4
+        with:
+          name: hoviyat-original-webk-supabase-build
+          path: ${{ runner.temp }}/telegram-web-k/dist
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload GitHub Pages artifact
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/telegram-web-k/dist
+
+      - name: Deploy HOVIYAT development site
+        if: github.ref == 'refs/heads/main'
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Smoke-test deployed HOVIYAT Telegram Web K site
+        if: github.ref == 'refs/heads/main'
+        env:
+          HOVIYAT_PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node scripts/smoke-test-hoviyat-pages.mjs
