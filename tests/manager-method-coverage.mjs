@@ -116,6 +116,14 @@ for(const [managerName,fileName] of Object.entries(dialogModules)){
       }
       continue;
     }
+    if(managerName==='appMessagesManager'&&method==='setDialogsPinned') {
+      if(!declaresMethod(read('filtersManager.ts'),'toggleDialogsPin')
+        ||!bridge.includes("if(methodName==='setDialogsPinned') {")
+        ||!bridge.includes('filtersManager.toggleDialogsPin(')) {
+        missing.push(managerName+'.'+method+' -> filtersManager.ts');
+      }
+      continue;
+    }
     if(!declaresMethod(module,method)) missing.push(managerName+'.'+method+' -> '+fileName);
   }
 }
