@@ -1,7 +1,7 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest';
 
 const backend=vi.hoisted(()=>({
-  state:{chatThemes:{} as Record<string,any>,chatWallpapers:{} as Record<string,any>},
+  state:{chatThemes:{} as Record<string,any>,chatWallpapers:{} as Record<string,any>,accountThemes:null as any},
   dispatch:vi.fn(async(method:string,args:any[])=>{
     if(method==='pushToState') backend.state[args[0] as keyof typeof backend.state]=args[1] as any;
   }),
@@ -79,6 +79,22 @@ describe('HOVIYAT chat themes and wallpapers',()=>{
     backend.background.setBackgroundUrlToCache.mockClear();
     supabase=makeSupabase();
     manager=new HoviyatThemesManager(supabase);
+  });
+
+  it('provides real local HOVIYAT theme settings for all base themes and the chat theme picker',async()=>{
+    const themes=await manager.getThemes();
+    expect(themes).toHaveLength(9);
+    expect(themes.every((theme:any)=>theme.pFlags?.default===true&&theme.settings?.length===4)).toBe(true);
+    expect(themes.map((theme:any)=>theme.emoticon)).toContain('🟠');
+    expect(backend.state.accountThemes).toMatchObject({
+      _:'account.themes',
+      hash:0,
+      themes
+    });
+    expect(backend.dispatch).toHaveBeenCalledWith('pushToState',[
+      'accountThemes',
+      expect.objectContaining({_: 'account.themes',themes})
+    ]);
   });
 
   it('persists and removes supported private-chat themes',async()=>{
