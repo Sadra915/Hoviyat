@@ -1254,9 +1254,9 @@ export class HoviyatMessagesManager {
   }
 
   markDialogsUnread(options:{peerIds:number[];read?:boolean}):Promise<void> {
-    return Promise.all((options.peerIds||[]).map(peerId=>this.markDialogUnread({
+    return Promise.all((options.peerIds||[]).map((peerId):Promise<void>=>this.markDialogUnread({
       peerId:Number(peerId),read:Boolean(options.read)
-    }).catch(error=>{
+    }).catch((error):void=>{
       console.warn('[HOVIYAT] one selected dialog could not be marked read/unread',peerId,error);
     }))).then(()=>undefined);
   }
