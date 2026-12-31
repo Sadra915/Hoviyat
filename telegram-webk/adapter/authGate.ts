@@ -165,6 +165,7 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
     });
     form.append(phone.wrap,username.wrap,displayName.wrap,password.wrap,status,submit,switcher,note);
     card.append(logo,heading,intro,form);root.append(card);document.body.append(root);
+    hoviyatMarkBootStage('phone-auth-screen-mounted');
     renderMode();
   });
 }
