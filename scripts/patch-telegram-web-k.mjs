@@ -787,7 +787,7 @@ patch('src/components/chat/contextMenu.ts', 'add native HOVIYAT Save to Saved Me
   const savedAction = `    }, {
       icon: 'savedmessages',
       text: 'Save',
-      onClick: () => (this.managers.appMessagesManager as any).saveMessage(this.message),
+      onClick: () => (this.managers.appMessagesManager as any).addToSavedMessages(this.message),
       verify: () => import.meta.env.VITE_HOVIYAT_MODE === 'true' &&
         this.message?._ === 'message' &&
         !isAnchoredEphemeralMessage(this.message) &&
@@ -796,7 +796,7 @@ patch('src/components/chat/contextMenu.ts', 'add native HOVIYAT Save to Saved Me
         (!isLocalMessage(this.message) || this.message.fromId === SERVICE_PEER_ID)
 `;
   source = source.replace(marker,savedAction+marker);
-  if(!source.includes('saveMessage(this.message)') || !source.includes("text: 'Save'")) {
+  if(!source.includes('addToSavedMessages(this.message)') || !source.includes("text: 'Save'")) {
     throw new Error('HOVIYAT Saved Messages context action was not installed.');
   }
   return source;
