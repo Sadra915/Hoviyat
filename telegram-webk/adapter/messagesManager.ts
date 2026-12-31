@@ -1247,6 +1247,14 @@ export class HoviyatMessagesManager {
     return actions;
   }
 
+  markDialogsUnread(options:{peerIds:number[];read?:boolean}):Promise<void> {
+    return Promise.all((options.peerIds||[]).map(peerId=>this.markDialogUnread({
+      peerId:Number(peerId),read:Boolean(options.read)
+    }).catch(error=>{
+      console.warn('[HOVIYAT] one selected dialog could not be marked read/unread',peerId,error);
+    }))).then(()=>undefined);
+  }
+
   async readTopics(options:{peerId:number;topicIds:number[]}):Promise<void> {
     await Promise.all((options.topicIds||[]).map(async topicId=>{
       const topic=await this.dialogs.getForumTopicOrReload(options.peerId,Number(topicId));
