@@ -6,7 +6,20 @@ const CHANNEL_UUID='00000000-0000-4000-8000-000000000202';
 
 function makeBackend() {
   const rpc=vi.fn(async(name:string,args:any)=>({data:{ok:true,name,args},error:null}));
-  const supabase:any={rpc};
+  const insertedChannels:any[]=[];
+  const channelQuery:any={
+    insert:vi.fn((row:any)=>{insertedChannels.push(row);return channelQuery;}),
+    select:vi.fn(()=>channelQuery),
+    single:vi.fn(async()=>({data:{id:CHANNEL_UUID},error:null}))
+  };
+  const supabase:any={
+    rpc,
+    auth:{getUser:vi.fn(async()=>({data:{user:{id:'00000000-0000-4000-8000-000000000001'}},error:null}))},
+    from:vi.fn((table:string)=>{
+      if(table!=='channels') throw new Error('Unexpected table '+table);
+      return channelQuery;
+    })
+  };
   const chats:Record<number,any>={
     [-101]:{_:'channel',id:101,username:'public_channel',pFlags:{broadcast:true}},
     [-202]:{_:'chat',id:202,title:'Discussion group',pFlags:{}}
@@ -32,10 +45,51 @@ function makeBackend() {
     isMegagroup:vi.fn(()=>false),
     isInChat:vi.fn(()=>true),
   };
-  return {supabase,rpc,dialogs};
+  return {supabase,rpc,dialogs,insertedChannels,channelQuery};
 }
 
 describe('HOVIYAT native group/channel management adapter',()=>{
+  it('creates a HOVIYAT group through the authorized create_group RPC and resolves its native peer id',async()=>{
+    const {supabase,rpc,dialogs}=makeBackend();
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='create_group') return {data:{id:GROUP_UUID},error:null};
+      if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:GROUP_UUID,peer_id:202}],error:null};
+      return {data:{ok:true,name,args},error:null};
+    });
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+
+    await expect(manager.createChat('New HOVIYAT group')).resolves.toEqual({
+      chatId:202,missingInvitees:[]
+    });
+    expect(rpc).toHaveBeenCalledWith('create_group',{
+      p_name:'New HOVIYAT group',p_member_ids:[]
+    });
+    expect(dialogs.refreshFromSupabase).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a broadcast HOVIYAT channel using the owner-scoped channels insert and resolves its peer id',async()=>{
+    const {supabase,rpc,dialogs,insertedChannels,channelQuery}=makeBackend();
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:CHANNEL_UUID,peer_id:101}],error:null};
+      return {data:{ok:true,name,args},error:null};
+    });
+    const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
+
+    await expect(manager.createChannel({
+      title:'HOVIYAT News',about:'Official updates',broadcast:true,is_public:true,username:'hoviyat_news'
+    })).resolves.toBe(101);
+    expect(supabase.auth.getUser).toHaveBeenCalledTimes(1);
+    expect(insertedChannels).toEqual([{
+      name:'HOVIYAT News',description:'Official updates',
+      owner_id:'00000000-0000-4000-8000-000000000001',
+      admins:['00000000-0000-4000-8000-000000000001'],
+      subscribers:['00000000-0000-4000-8000-000000000001'],
+      is_public:true,username:'hoviyat_news'
+    }]);
+    expect(channelQuery.select).toHaveBeenCalledWith('id');
+    expect(dialogs.refreshFromSupabase).toHaveBeenCalledTimes(1);
+  });
+
   it('persists group and channel settings through the authorization RPC and refreshes the native dialogs',async()=>{
     const {supabase,rpc,dialogs}=makeBackend();
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
