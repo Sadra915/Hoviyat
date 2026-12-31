@@ -519,9 +519,23 @@ export class HoviyatDialogsManager {
           unread_reactions_count:0,
           unread_poll_votes_count:0,
           date:Number(row.date||0),
-          notify_settings:EMPTY_NOTIFY,
+          notify_settings:{
+            ...EMPTY_NOTIFY,
+            ...((readHoviyatState() as any)?.notifySettings?.notifyChats||{}),
+            ...((readHoviyatState() as any)?.notifySettings?.notifyPeer?.[String(numericPeer)]||{}),
+            ...((readHoviyatState() as any)?.notifySettings?.notifyForumTopic?.[String(numericPeer)+'_'+String(id)]||{})
+          },
           pFlags:{
-
+            muted:Boolean(
+              ((readHoviyatState() as any)?.notifySettings?.notifyForumTopic?.[String(numericPeer)+'_'+String(id)]
+                ||(readHoviyatState() as any)?.notifySettings?.notifyPeer?.[String(numericPeer)]
+                ||(readHoviyatState() as any)?.notifySettings?.notifyChats||{}).silent
+              ||Number(
+                ((readHoviyatState() as any)?.notifySettings?.notifyForumTopic?.[String(numericPeer)+'_'+String(id)]
+                  ||(readHoviyatState() as any)?.notifySettings?.notifyPeer?.[String(numericPeer)]
+                  ||(readHoviyatState() as any)?.notifySettings?.notifyChats||{}).mute_until||0
+              )>Math.floor(Date.now()/1000)
+            )||undefined,
             closed:Boolean(row.closed)||undefined,
             hidden:Boolean(row.hidden)||undefined,
             pinned:Boolean(row.pinned)||undefined,
