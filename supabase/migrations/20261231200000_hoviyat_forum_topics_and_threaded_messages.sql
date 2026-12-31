@@ -461,8 +461,10 @@ BEGIN
   VALUES(p_group_id,btrim(p_title),coalesce(p_icon_color,0),p_icon_emoji_id,v_uid)
   RETURNING id INTO v_topic;
 
+  -- Attach the service root message to the newly created topic, not General.
+  PERFORM set_config('app.hoviyat_forum_topic_id',v_topic::text,true);
   v_message:=public.send_group_message(
-    p_group_id,'text','موضوع ایجاد شد: '||btrim(p_title),NULL,NULL,'[]'::jsonb,NULL,v_topic
+    p_group_id,'text','موضوع ایجاد شد: '||btrim(p_title),NULL,NULL,'[]'::jsonb,NULL
   );
 
   SELECT m.peer_id INTO v_peer
@@ -636,6 +638,10 @@ REVOKE ALL ON FUNCTION public.hoviyat_create_forum_topic(uuid,text,integer,text)
 REVOKE ALL ON FUNCTION public.hoviyat_update_forum_topic(uuid,bigint,text,integer,text,boolean,boolean,boolean) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.hoviyat_delete_forum_topic(uuid,bigint) FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.send_group_message(uuid,text,text,text,numeric,jsonb,uuid,uuid) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.hoviyat_assign_forum_message_topic() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.hoviyat_ensure_forum_general_topic() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.hoviyat_sync_forum_topic_member_reads() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.hoviyat_update_forum_topic_top_message() FROM PUBLIC,anon,authenticated;
 
 GRANT EXECUTE ON FUNCTION public.hoviyat_enable_forum(uuid,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.hoviyat_resolve_forum_topic(uuid,bigint) TO authenticated;
