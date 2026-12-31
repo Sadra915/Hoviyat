@@ -190,26 +190,44 @@ describe('HOVIYAT native group/channel management adapter',()=>{
     expect(manager.canBoostsLiftRestriction(-202,'send_messages')).toBe(false);
   });
 
-  it('rejects forum creation before creating a partial group without topic support',async()=>{
+  it('creates a Forum group only after creating the group and enabling its Topics infrastructure',async()=>{
     const {supabase,rpc,dialogs}=makeBackend();
+    rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
+      if(name==='create_group') return {data:{id:GROUP_UUID},error:null};
+      if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:GROUP_UUID,peer_id:202}],error:null};
+      if(name==='hoviyat_enable_forum') return {data:true,error:null};
+      return {data:{ok:true,name,args},error:null};
+    });
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
 
     await expect(manager.createChannel({
-      title:'Unsupported Forum',megagroup:true,broadcast:false,forum:true
-    })).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
-    expect(rpc).not.toHaveBeenCalledWith('create_group',expect.anything());
+      title:'HOVIYAT Forum',megagroup:true,broadcast:false,forum:true
+    })).resolves.toBe(202);
+    expect(rpc).toHaveBeenCalledWith('create_group',{
+      p_name:'HOVIYAT Forum',p_member_ids:[]
+    });
+    expect(rpc).toHaveBeenCalledWith('hoviyat_enable_forum',{
+      p_group_id:GROUP_UUID,p_enabled:true
+    });
   });
 
-  it('fails closed when enabling forum topics and allows disabling legacy forum flags',async()=>{
+  it('enables Forum Topics and persists the view-as-messages preference',async()=>{
     const {supabase,rpc,dialogs}=makeBackend();
+    dialogs.isForum.mockReturnValue(true);
+    rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
+      if(name==='hoviyat_enable_forum') return {data:true,error:null};
+      return {data:{ok:true,name,args},error:null};
+    });
     const manager=new HoviyatChatsManager(supabase,dialogs,{} as any);
 
-    await expect(manager.toggleForum(-202,true)).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
-    await expect(manager.toggleViewForumAsMessages(-202,true)).rejects.toThrow('HOVIYAT_FORUM_TOPICS_NOT_SUPPORTED');
-    await manager.toggleForum(-202,false);
+    await manager.toggleForum(-202,true);
+    await manager.toggleViewForumAsMessages(-202,true);
+    expect(rpc).toHaveBeenCalledWith('hoviyat_enable_forum',{
+      p_group_id:GROUP_UUID,p_enabled:true
+    });
     expect(rpc).toHaveBeenCalledWith('hoviyat_update_chat_settings',{
       p_chat_type:'group',p_chat_id:GROUP_UUID,
-      p_settings:{is_forum:false,view_forum_as_messages:false}
+      p_settings:{view_forum_as_messages:true}
     });
   });
 
