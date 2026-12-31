@@ -94,7 +94,7 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
     intro.style.cssText='margin:0 0 22px;text-align:center;color:#c9c1bb;line-height:1.8;font-size:14px';
     const form=document.createElement('form');
     form.style.cssText='display:grid;gap:12px';
-    const makeField=(labelText:string,type:string,placeholder:string,autocomplete:string)=>{
+    const makeField=(labelText:string,type:string,placeholder:string,autocomplete:HTMLInputElement['autocomplete'])=>{
       const wrap=document.createElement('label');
       wrap.style.cssText='display:grid;gap:7px;color:#e8e1db;font-size:13px';
       const label=document.createElement('span');label.textContent=labelText;
