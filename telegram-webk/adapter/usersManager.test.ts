@@ -103,6 +103,72 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     expect(recentStateMock.state.recentSearch).not.toContain(20);
   });
 
+  it('checks usernames through the privacy-safe exact lookup and rejects reserved handles',async()=>{
+    const {client,rpc}=makeClient();
+    const base=rpc.getMockImplementation();
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='search_profile_by_username') return {data:[],error:null};
+      return base ? await base(name,args) : {data:null,error:{message:'Unexpected RPC '+name}};
+    });
+    const manager=new HoviyatUsersManager(client);
+    expect(await manager.checkUsername('@New_Name')).toBe(true);
+    expect(await manager.checkUsername('admin')).toBe(false);
+    expect(await manager.checkUsername('ab')).toBe(false);
+    expect(rpc).toHaveBeenCalledWith('search_profile_by_username',{p_username:'new_name'});
+  });
+
+  it('updates only the current profile username and refreshes the local peer model',async()=>{
+    const {client,rpc}=makeClient();
+    const base=rpc.getMockImplementation();
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='search_profile_by_username') return {data:[],error:null};
+      return base ? await base(name,args) : {data:null,error:{message:'Unexpected RPC '+name}};
+    });
+    const profileQuery:any={
+      update:vi.fn(()=>profileQuery),
+      eq:vi.fn(()=>profileQuery),
+      select:vi.fn(()=>profileQuery),
+      maybeSingle:vi.fn(async()=>({data:{id:SELF_UUID,username:'new_name'},error:null}))
+    };
+    (client as any).from=vi.fn((table:string)=>{
+      if(table!=='profiles') throw new Error('Unexpected table '+table);
+      return profileQuery;
+    });
+    const manager=new HoviyatUsersManager(client);
+    await manager.updateUsername('New_Name');
+
+    expect(profileQuery.update).toHaveBeenCalledWith({username:'new_name'});
+    expect(profileQuery.eq).toHaveBeenCalledWith('id',SELF_UUID);
+    expect((await manager.getSelf()).username).toBe('new_name');
+  });
+
+  it('searches contacts locally and only resolves an explicit public @username remotely',async()=>{
+    const {client,rpc}=makeClient();
+    const base=rpc.getMockImplementation();
+    rpc.mockImplementation(async(name:string,args:any)=>{
+      if(name==='search_profile_by_username') return {data:[{
+        id:OTHER_UUID,username:'sadra_test',display_name:'Sadra Test',
+        photo_url:null,bio:'',verified:false,online:false
+      }],error:null};
+      return base ? await base(name,args) : {data:null,error:{message:'Unexpected RPC '+name}};
+    });
+    const contactQuery:any={
+      select:vi.fn(()=>contactQuery),
+      eq:vi.fn(async()=>({data:[],error:null}))
+    };
+    (client as any).from=vi.fn((table:string)=>{
+      if(table!=='hoviyat_contacts') throw new Error('Unexpected table '+table);
+      return contactQuery;
+    });
+    const manager=new HoviyatUsersManager(client);
+    await expect(manager.searchContacts('@sadra_test',10)).resolves.toEqual({
+      my_results:[],results:[42]
+    });
+    await expect(manager.searchContacts('sadra_test',10)).resolves.toEqual({
+      my_results:[],results:[]
+    });
+  });
+
   it('resolves the signed-in Supabase UUID to a stable Web K peer id', async () => {
     const {client} = makeClient();
     const manager = new HoviyatUsersManager(client);

@@ -45,6 +45,15 @@ function normalizeContactPhone(value: unknown): string | undefined {
 }
 
 const statusOnlineSeconds = 120;
+const HOVIYAT_RESERVED_USERNAMES = new Set([
+  'admin','administrator','support','help','hoviyat','hovi','settings',
+  'security','notifications','premium','stars','gift','gifts','boost',
+  'channel','group','groups','users','api','www','mail','root','system'
+]);
+
+function normalizeHoviyatUsername(value:unknown):string {
+  return String(value ?? '').trim().replace(/^@/,'').toLowerCase();
+}
 
 function asPeerId(value: unknown): number | undefined {
   if(typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return value;
@@ -492,6 +501,71 @@ export class HoviyatUsersManager {
     if(!remove) next.unshift(peerId);
     next.splice(20);
     await dispatchHoviyatStateManager('pushToState',[stateKey,next]);
+  }
+
+  async searchContacts(query='',limit=20):Promise<{my_results:number[];results:number[]}> {
+    const safeLimit=Math.max(1,Math.min(100,Math.floor(Number(limit)||20)));
+    const myResults=(await this.getContacts(String(query||''),false,'name')).slice(0,safeLimit);
+    const remoteResults:number[]=[];
+    const handle=String(query||'').trim();
+    // The existing HOVIYAT discovery RPC supports exact username lookup, not Telegram's
+    // unrestricted contact-search endpoint. Only an explicit @handle enters that path.
+    if(handle.startsWith('@')) {
+      const user=await this.resolveUsername(handle);
+      const peerId=user?Number(user.id):NaN;
+      if(Number.isSafeInteger(peerId)&&peerId>0&&!myResults.includes(peerId)) {
+        remoteResults.push(peerId);
+      }
+    }
+    return {my_results:myResults,results:remoteResults.slice(0,safeLimit)};
+  }
+
+  async checkUsername(username:string):Promise<boolean> {
+    const normalized=normalizeHoviyatUsername(username);
+    if(!/^[a-z0-9_]{3,20}$/.test(normalized)||HOVIYAT_RESERVED_USERNAMES.has(normalized)) return false;
+    const ownerId=await this.currentUserUuid();
+    const {data,error}=await this.supabase.rpc('search_profile_by_username',{
+      p_username:normalized
+    });
+    if(error) throw error;
+    const matches=(data||[]) as ProfileSearchRow[];
+    // Existing own handle is available to this same account; any other exact hit is taken.
+    return !matches.some(row=>Boolean(row.id)&&row.id!==ownerId);
+  }
+
+  async updateUsername(username:string):Promise<void> {
+    const normalized=normalizeHoviyatUsername(username);
+    if(normalized && !/^[a-z0-9_]{3,20}$/.test(normalized)) {
+      throw new Error('HOVIYAT_USERNAME_INVALID');
+    }
+    if(normalized && HOVIYAT_RESERVED_USERNAMES.has(normalized)) {
+      throw new Error('HOVIYAT_USERNAME_RESERVED');
+    }
+
+    const self=await this.getSelf();
+    if((self.username||'').toLowerCase()===normalized) return;
+    if(normalized && !(await this.checkUsername(normalized))) {
+      throw new Error('HOVIYAT_USERNAME_ALREADY_TAKEN');
+    }
+
+    const ownerId=await this.currentUserUuid();
+    // The live profiles RLS policy is own-row only (or admin), requires profile_edit,
+    // and the database trigger canonicalizes and enforces global uniqueness.
+    const {data,error}=await this.supabase
+      .from('profiles')
+      .update({username:normalized||null})
+      .eq('id',ownerId)
+      .select('id,username')
+      .maybeSingle();
+    if(error) throw error;
+    if(!data||String((data as any).id)!==ownerId) {
+      throw new Error('HOVIYAT_PROFILE_UPDATE_NOT_AUTHORIZED');
+    }
+
+    self.username=(data as any).username||undefined;
+    self.sortName=(self.first_name||self.username||'').toLocaleLowerCase();
+    this.users[Number(self.id)]=self;
+    reconcilePeer(Number(self.id) as any,self as any);
   }
 
   async indexMyself():Promise<void> {
