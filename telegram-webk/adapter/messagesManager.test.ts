@@ -11,6 +11,7 @@ const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 
 function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
   let sentMessage=false;
+  let messageBody='Supabase message';
   const savedRows:any[]=[];
   let scheduledItem:any={id:'scheduled-uuid-1',native_id:8000000000000001,message_type:'text',body:'Later',media_url:null,scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'};
   let recentReactionRows:any[]=[{reaction:'❤️',last_used_at:'2026-12-28T10:00:00.000Z'},{reaction:'👍',last_used_at:'2026-12-28T09:00:00.000Z'}];
@@ -85,7 +86,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
       }
       case 'get_hoviyat_messages_v2':
         return {data:[{
-          id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
+          id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':messageBody,
           media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],reactions:{},
           created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null
         }],error:null};
@@ -184,7 +185,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
     channel,
     storage:{from:storageFrom}
   };
-  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers,storageFrom,storageUploads,storageRemovals,savedRows};
+  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers,storageFrom,storageUploads,storageRemovals,savedRows,setMessageBody:(value:string)=>{messageBody=value;}};
 }
 
 function makeDialogs(kind:'user'|'group'|'channel'='user') {
@@ -414,6 +415,37 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
     });
+  });
+
+  it('reloads a real message from Supabase and resolves loaded reply targets',async()=>{
+    const {client,rpc,setMessageBody}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+
+    const initial=await manager.getHistory({peerId:42,limit:20});
+    expect(manager.getMessageByPeer(42,initial.history[0])?.message).toBe('Supabase message');
+
+    setMessageBody('Updated from Supabase');
+    const refreshed=await manager.reloadMessage(42,100,true);
+    expect(refreshed?.message).toBe('Updated from Supabase');
+
+    const reply=await manager.fetchMessageReplyTo({
+      peerId:42,
+      reply_to_mid:100
+    });
+    expect(reply?.message).toBe('Updated from Supabase');
+
+    const batch=await manager.reloadMessages(42,[100]);
+    expect(batch).toHaveLength(1);
+    expect(batch[0].message).toBe('Updated from Supabase');
+    expect(rpc.mock.calls.filter(([name])=>name==='get_hoviyat_messages_v2')).toHaveLength(3);
+  });
+
+  it('does not fabricate a reply message when the source has no reply identity',async()=>{
+    const {client}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const manager=new HoviyatMessagesManager(client,users,makeDialogs());
+    await expect(manager.fetchMessageReplyTo({peerId:42,reply_to_mid:0})).resolves.toBeUndefined();
   });
 
   it('forwards a loaded text message through the permission-aware HOVIYAT RPC',async()=>{
