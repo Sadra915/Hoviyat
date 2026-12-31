@@ -127,7 +127,7 @@ export const HOVIYAT_APP_BOOST_METHODS=[
 ] as const;
 
 export const HOVIYAT_APP_PROFILE_METHODS=[
-  'getProfile','getProfileByPeerId','getCachedProfileByPeerId','getCachedFullChat','getCachedFullChats','getChatFull','getChannelFull','getParticipants',
+  'getProfile','getProfileByPeerId','getCachedProfileByPeerId','getCachedFullUser','updateProfile','uploadProfilePhoto','getAdminedPersonalChannels','getCachedFullChat','getCachedFullChats','getChatFull','getChannelFull','getParticipants',
   'getParticipant','getParticipantOrMissing','getChannelParticipants','getChatInviteLink',
   'setCachedChatInvite','modifyCachedFullChat','toggleNoForwards','canViewStatistics','applyParticipantRank'
 ] as const;
