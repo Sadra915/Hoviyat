@@ -84,6 +84,15 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         if(index>=0) savedRows.splice(index,1);
         return {data:index>=0,error:null};
       }
+      case 'hoviyat_get_forum_topic_history':
+        return {data:[{
+          id:'00000000-0000-4000-8000-000000000808',sender_id:OTHER_UUID,type:'text',
+          body:'Forum topic history',media_url:null,duration:null,waveform:[],
+          reactions:{},created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null,
+          topic_id:'00000000-0000-4000-8000-000000000909'
+        }],error:null};
+      case 'hoviyat_resolve_forum_topic':
+        return {data:'00000000-0000-4000-8000-000000000909',error:null};
       case 'get_hoviyat_messages_v2':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':messageBody,
@@ -195,6 +204,7 @@ function makeDialogs(kind:'user'|'group'|'channel'='user') {
     getDialogOnly:vi.fn(()=>undefined),
     setManualUnreadMark:vi.fn(async()=>undefined),
     isForum:vi.fn(()=>false),
+    getForumTopicsCacheIfExists:vi.fn(()=>undefined),
     getConversationInfo:vi.fn((peerId:number)=>peerId===42
       ? {kind:'user' as const,entityUuid:OTHER_UUID}
       : peerId===-42?{kind,entityUuid:OTHER_UUID}:undefined)
@@ -457,6 +467,38 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(rpc).toHaveBeenCalledWith('resolve_hoviyat_message_ids',{
       p_peer_id:42,p_message_ids:[MESSAGE_UUID]
     });
+  });
+
+  it('loads group message history from the selected Forum topic RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const dialogs=makeDialogs('group');
+    dialogs.isForum.mockReturnValue(true);
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+
+    const result=await manager.getHistory({peerId:-42,threadId:88,limit:20});
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_get_forum_topic_history',{
+      p_group_id:OTHER_UUID,p_topic_id:88,p_limit:20,p_before:null
+    });
+    expect(result.history).toContain(100);
+    expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_messages_v2',expect.anything());
+  });
+
+  it('sends a Forum text message to the selected topic, not to the General topic',async()=>{
+    const {client,rpc}=makeBackend();
+    const dialogs=makeDialogs('group');
+    dialogs.isForum.mockReturnValue(true);
+    const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
+
+    await manager.sendText({peerId:-42,threadId:88,text:'Topic-scoped test'});
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_resolve_forum_topic',{
+      p_group_id:OTHER_UUID,p_topic_id:88
+    });
+    expect(rpc).toHaveBeenCalledWith('send_group_message',expect.objectContaining({
+      p_group_id:OTHER_UUID,p_type:'text',p_body:'Topic-scoped test',
+      p_topic_id:'00000000-0000-4000-8000-000000000909'
+    }));
   });
 
   it('marks a private dialog unread without changing its server unread count',async()=>{
