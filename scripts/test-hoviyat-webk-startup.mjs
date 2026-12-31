@@ -611,22 +611,22 @@ try {
   // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
   const settingsMore=page.locator('.settings-container .btn-menu-toggle').last();
   const afterPrivacyBack=await page.evaluate(()=>({
-    headers:[...document.querySelectorAll('.sidebar-header')].map((element:any)=>({
+    headers:[...document.querySelectorAll('.sidebar-header')].map((element)=>({
       classes:element.className,
       text:(element.innerText||'').trim().slice(0,240),
-      buttons:[...element.querySelectorAll('button')].map((button:any)=>({
+      buttons:[...element.querySelectorAll('button')].map((button)=>({
         aria:button.getAttribute('aria-label'),
         title:button.getAttribute('title'),
         className:button.className,
         visible:!!(button.offsetWidth||button.offsetHeight||button.getClientRects().length)
       }))
     })),
-    settings:[...document.querySelectorAll('.settings-container')].map((element:any)=>({
+    settings:[...document.querySelectorAll('.settings-container')].map((element)=>({
       classes:element.className,
       visible:!!(element.offsetWidth||element.offsetHeight||element.getClientRects().length),
       rect:(()=>{const r=element.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})()
     })),
-    multiAccount:[...document.querySelectorAll('[aria-label*="MultiAccount"]')].map((element:any)=>({
+    multiAccount:[...document.querySelectorAll('[aria-label*="MultiAccount"]')].map((element)=>({
       aria:element.getAttribute('aria-label'),
       className:element.className,
       visible:!!(element.offsetWidth||element.offsetHeight||element.getClientRects().length)
