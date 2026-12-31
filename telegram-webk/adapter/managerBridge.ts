@@ -40,7 +40,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','getPinnedOrders','getCachedDialogs','getAnyDialog','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly',
     'flushForumTopicsCache','getForumTopicsPaginationOffsets','updateForumTopicsPaginationOffsets','getForumTopicsCache','getForumTopicsCacheIfExists','getForumTopicById','setTemporaryForumTopic','getForumTopic','getForumTopicOrReload','processTopics','processTopicsPromise','getForumUnreadCount','canManageTopic','canReopenTopic','getFilterType','isVirtualFilter','isFilterIdForForum','getFilterIdForForum'],
   appMessagesManager:[
-    'fillConversations','getDialogOnly','getHistory','getTopMessages','getTopicsSelectionActions','readTopics','toggleTopicsClosed','deleteTopics','editForumTopic','createForumTopic','toggleDialogPin','toggleDialogsMute',
+    'fillConversations','getDialogOnly','getHistory','getTopMessages','getTopicsSelectionActions','readTopics','markDialogsUnread','toggleTopicsClosed','deleteTopics','editForumTopic','createForumTopic','toggleDialogPin','toggleDialogsMute',
     'getMessageByPeer','getMessageById','getRichMessage','refreshRichMessage','reloadMessage','reloadMessages','fetchMessageReplyTo','togglePeerMute',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','sendFile','sendGrouped','editMessage','deleteMessages',
     'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
