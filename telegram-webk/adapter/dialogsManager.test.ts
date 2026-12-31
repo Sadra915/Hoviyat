@@ -84,6 +84,55 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(manager.isForum(202)).toBe(true);
   });
 
+  it('loads Forum topics through the HOVIYAT RPC and maps native topic identities',async()=>{
+    const internals=manager as any;
+    const rpc=vi.fn(async()=>({
+      data:[
+        {topic_uuid:'topic-general',topic_id:1,title:'عمومی',icon_color:0,top_message:8,unread_count:2,date:1700000000,closed:false,hidden:false,pinned:false,is_general:true,unread_mark:false},
+        {topic_uuid:'topic-help',topic_id:77,title:'پشتیبانی',icon_color:4,top_message:88,unread_count:0,date:1700000100,closed:false,hidden:false,pinned:true,is_general:false,unread_mark:false}
+      ],
+      error:null
+    }));
+    internals.supabase={rpc};
+    internals.chats.set(202,{_:'chat',id:202,pFlags:{forum:true}});
+    internals.entityUuidByPeerId.set(202,'group-uuid');
+    internals.dialogs.set(-202,{_:'dialog',peerId:-202,folder_id:0,unread_count:0,index_0:300});
+
+    const topics=await manager.getForumTopics(-202);
+
+    expect(rpc).toHaveBeenCalledWith('hoviyat_get_forum_topics',{
+      p_group_id:'group-uuid',p_limit:500
+    });
+    expect(topics.map((topic:any)=>topic.id)).toEqual([1,77]);
+    expect(manager.getForumTopic(-202,77)).toMatchObject({
+      _:'forumTopic',id:77,title:'پشتیبانی',hoviyat_topic_uuid:'topic-help'
+    });
+    expect(manager.getAnyDialog(-202,77)).toBe(manager.getForumTopic(-202,77));
+  });
+
+  it('caches Forum topics, filters hidden topics, and orders pinned topics first',async()=>{
+    const internals=manager as any;
+    const rpc=vi.fn(async()=>({
+      data:[
+        {topic_uuid:'general',topic_id:1,title:'عمومی',top_message:8,unread_count:0,date:1700000200,closed:false,hidden:false,pinned:false,is_general:true},
+        {topic_uuid:'old',topic_id:44,title:'آرشیو',top_message:44,unread_count:1,date:1700000000,closed:false,hidden:true,pinned:false,is_general:false},
+        {topic_uuid:'pinned',topic_id:88,title:'مهم',top_message:99,unread_count:0,date:1700000100,closed:false,hidden:false,pinned:true,is_general:false}
+      ],
+      error:null
+    }));
+    internals.supabase={rpc};
+    internals.chats.set(202,{_:'chat',id:202,pFlags:{forum:true}});
+    internals.entityUuidByPeerId.set(202,'group-uuid');
+
+    await manager.getForumTopics(-202);
+    await manager.getForumTopics(-202);
+
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(manager.getFolderDialogs(-202).map((topic:any)=>topic.id)).toEqual([88,1]);
+    expect(manager.getForumTopicsCache(-202).index.search('مهم')).toEqual(new Set([88]));
+    expect(manager.isDialogsLoaded(-202)).toBe(true);
+  });
+
   it('treats the current user peer as a first-class Saved Messages conversation',()=>{
     const internals=manager as any;
     internals.currentUid='self-uuid';
