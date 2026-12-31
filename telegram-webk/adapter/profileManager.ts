@@ -422,6 +422,118 @@ export class HoviyatProfileManager {
     return result;
   }
 
+  getCachedFullUser(userId:unknown):any {
+    let peerId:number;
+    try { peerId=this.normalizePeerId(userId); } catch { return undefined; }
+    if(peerId<=0) return undefined;
+    return this.fullProfiles.get(peerId);
+  }
+
+  async updateProfile(firstName?:string,lastName?:string,about?:string):Promise<void> {
+    const first=String(firstName??'').trim();
+    const last=String(lastName??'').trim();
+    const bio=String(about??'');
+    if(!first) {
+      const error:any=new Error('FIRSTNAME_INVALID');
+      error.type='FIRSTNAME_INVALID';
+      throw error;
+    }
+    if(first.length>48||last.length>48||[first,last].filter(Boolean).join(' ').length>48) {
+      const error:any=new Error('DISPLAY_NAME_TOO_LONG');
+      error.type='FIRSTNAME_INVALID';
+      throw error;
+    }
+    if(bio.length>200) {
+      const error:any=new Error('ABOUT_TOO_LONG');
+      error.type='ABOUT_TOO_LONG';
+      throw error;
+    }
+    const {data:auth,error:authError}=await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid=auth.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    const displayName=[first,last].filter(Boolean).join(' ');
+    const {data,error}=await this.supabase.from('profiles')
+      .update({display_name:displayName,bio})
+      .eq('id',uid)
+      .select('id,display_name,bio')
+      .maybeSingle();
+    if(error) throw error;
+    if(!data||String((data as any).id)!==uid) {
+      throw new Error('HOVIYAT_PROFILE_UPDATE_NOT_AUTHORIZED');
+    }
+    const self=await this.users.applySelfProfileFields({firstName:first,lastName:last,bio});
+    const cached=this.fullProfiles.get(Number(self.id));
+    if(cached) {
+      cached.about=bio;
+      cached.hoviyat_profile={...(cached.hoviyat_profile||{}),display_name:displayName};
+    }
+  }
+
+  async uploadProfilePhoto(options:any,legacyBotId?:number):Promise<any> {
+    const fileBlob=options&&typeof options==='object'
+      ? (options.fileBlob||options.blob)
+      : undefined;
+    if(!(fileBlob instanceof Blob)) {
+      throw new Error('HOVIYAT_PROFILE_PHOTO_BLOB_REQUIRED');
+    }
+    const mime=String(fileBlob.type||'').toLowerCase();
+    const extension:Record<string,string>={
+      'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'
+    };
+    if(!extension[mime]) throw new Error('HOVIYAT_PROFILE_PHOTO_TYPE_NOT_SUPPORTED');
+    if(fileBlob.size<=0||fileBlob.size>10*1024*1024) {
+      throw new Error('HOVIYAT_PROFILE_PHOTO_SIZE_INVALID');
+    }
+    const {data:auth,error:authError}=await this.supabase.auth.getUser();
+    if(authError) throw authError;
+    const uid=auth.user?.id;
+    if(!uid) throw new Error('HOVIYAT_AUTH_REQUIRED');
+    const self=await this.users.getSelf();
+    const previousUrl=String((self as any).hoviyat_photo_url||'');
+    const objectPath=uid+'/'+crypto.randomUUID()+'.'+extension[mime];
+    const {data:uploaded,error:uploadError}=await this.supabase.storage.from('avatars').upload(
+      objectPath,fileBlob,{contentType:mime,cacheControl:'31536000',upsert:false}
+    );
+    if(uploadError) throw uploadError;
+    const {data:publicData}=this.supabase.storage.from('avatars').getPublicUrl(uploaded.path||objectPath);
+    const photoUrl=String(publicData?.publicUrl||'');
+    if(!photoUrl) {
+      await this.supabase.storage.from('avatars').remove([objectPath]).catch(()=>undefined);
+      throw new Error('HOVIYAT_PROFILE_PHOTO_URL_UNAVAILABLE');
+    }
+    const {data,error}=await this.supabase.from('profiles')
+      .update({photo_url:photoUrl})
+      .eq('id',uid)
+      .select('id,photo_url')
+      .maybeSingle();
+    if(error||!data||String((data as any)?.id)!==uid) {
+      await this.supabase.storage.from('avatars').remove([objectPath]).catch(()=>undefined);
+      if(error) throw error;
+      throw new Error('HOVIYAT_PROFILE_PHOTO_UPDATE_NOT_AUTHORIZED');
+    }
+    await this.users.applySelfProfileFields({photoUrl});
+    const cached=this.fullProfiles.get(Number(self.id));
+    if(cached) cached.hoviyat_profile={...(cached.hoviyat_profile||{}),photo_url:photoUrl};
+    const marker='/storage/v1/object/public/avatars/';
+    const markerIndex=previousUrl.indexOf(marker);
+    if(markerIndex>=0) {
+      const oldPath=decodeURIComponent(previousUrl.slice(markerIndex+marker.length).split('?')[0]);
+      if(oldPath.startsWith(uid+'/')&&oldPath!==objectPath) {
+        void this.supabase.storage.from('avatars').remove([oldPath]).catch(error=>
+          console.warn('[HOVIYAT] old profile avatar cleanup failed:',error)
+        );
+      }
+    }
+    return cached||this.getProfileByPeerId(Number(self.id),true);
+  }
+
+  async getAdminedPersonalChannels():Promise<number[]> {
+    const channels=await this.chats.getAdminedPublicChannels({for_personal:true});
+    return (channels||[]).map((chat:any)=>Number(chat.id))
+      .filter((id:number)=>Number.isSafeInteger(id)&&id>0);
+  }
+
   getCachedFullChat(chatId:unknown):any { return this.fullChats.get(Math.abs(Number(chatId))); }
   getCachedFullChats():Record<number,any> { return Object.fromEntries(this.fullChats.entries()); }
 
