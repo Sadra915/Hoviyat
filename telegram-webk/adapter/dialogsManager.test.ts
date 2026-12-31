@@ -50,6 +50,16 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(internals.loaded).toBe(true);
   });
 
+  it('treats the current user peer as a first-class Saved Messages conversation',()=>{
+    const internals=manager as any;
+    internals.currentUid='self-uuid';
+    internals.currentSelfPeerId=17;
+    internals.entityUuidByPeerId.set(17,'self-uuid');
+
+    expect(manager.getConversationInfo(17)).toEqual({kind:'saved',entityUuid:'self-uuid'});
+    expect(manager.isDialogMember(17)).toBe(true);
+  });
+
   it('uses the account filter definition instead of showing every dialog in a custom folder',()=>{
     expect(manager.getFolderDialogs(2).map(dialog=>dialog.peerId)).toEqual([-7,42]);
   });
