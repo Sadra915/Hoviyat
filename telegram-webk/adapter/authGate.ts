@@ -74,6 +74,14 @@ async function phoneLoginEmail(phone:string):Promise<string> {
   return 'p'+hash+'@login.hoviyat.invalid';
 }
 
+// Previous HOVIYAT releases used this private alias format. Keep it as a
+// sign-in fallback so existing phone accounts remain recoverable after upgrades.
+async function legacyPhoneLoginEmail(phone:string):Promise<string> {
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(phone));
+  const hash=[...new Uint8Array(digest)].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  return hash+'@accounts.hoviyat.invalid';
+}
+
 function showHoviyatPhoneAuthScreen(initialMode:'login'|'signup'|'link'='login'):Promise<void> {
   return new Promise((resolve)=>{
     document.getElementById('hoviyat-phone-auth')?.remove();
@@ -172,8 +180,12 @@ function showHoviyatPhoneAuthScreen(initialMode:'login'|'signup'|'link'='login')
           if(setError) throw setError;
         }else{
           const email=await phoneLoginEmail(normalizedPhone);
-          const {error}=await hoviyatSupabase.auth.signInWithPassword({email,password:password.input.value});
-          if(error) throw new Error('ورود انجام نشد؛ شماره و رمز عبور را بررسی کن.');
+          const primary=await hoviyatSupabase.auth.signInWithPassword({email,password:password.input.value});
+          if(primary.error) {
+            const legacyEmail=await legacyPhoneLoginEmail(normalizedPhone);
+            const legacy=await hoviyatSupabase.auth.signInWithPassword({email:legacyEmail,password:password.input.value});
+            if(legacy.error) throw new Error('ورود انجام نشد؛ شماره و رمز عبور را بررسی کن.');
+          }
         }
         root.remove();resolve();
       }catch(error){
