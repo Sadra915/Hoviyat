@@ -11,6 +11,7 @@ const CHANNEL_POST_UUID='00000000-0000-4000-8000-000000000202';
 
 function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
   let sentMessage=false;
+  const savedRows:any[]=[];
   let scheduledItem:any={id:'scheduled-uuid-1',native_id:8000000000000001,message_type:'text',body:'Later',media_url:null,scheduled_for:'2026-12-27T23:00:00.000Z',status:'queued'};
   let recentReactionRows:any[]=[{reaction:'❤️',last_used_at:'2026-12-28T10:00:00.000Z'},{reaction:'👍',last_used_at:'2026-12-28T09:00:00.000Z'}];
   const rpc=vi.fn(async(name:string,args:any):Promise<any>=>{
@@ -47,6 +48,35 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         return {data:{ok:true,cancelled_count:1},error:null};
       case 'hoviyat_send_scheduled_messages_now':
         return {data:{ok:true,processed_count:1},error:null};
+      case 'get_saved_messages':
+        return {data:savedRows.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).slice(0,Number(args.p_limit||200)),error:null};
+      case 'save_message': {
+        const row={
+          id:'00000000-0000-4000-8000-000000000505',user_id:SELF_UUID,
+          source_type:args.p_source_type,source_id:args.p_source_id,message_id:args.p_message_id,
+          body:'Saved from source',message_type:'text',media_url:null,duration:null,waveform:[],
+          sender_id:OTHER_UUID,sender_name:'Other Test',note:args.p_note||'',
+          created_at:'2026-12-28T10:00:00.000Z'
+        };
+        savedRows.unshift(row);
+        return {data:row,error:null};
+      }
+      case 'hoviyat_add_saved_note': {
+        const row={
+          id:'00000000-0000-4000-8000-000000000606',user_id:SELF_UUID,
+          source_type:'note',source_id:'self',message_id:'00000000-0000-4000-8000-000000000607',
+          body:args.p_body,message_type:'text',media_url:null,duration:null,waveform:[],
+          sender_id:SELF_UUID,sender_name:'Self Test',note:'',
+          created_at:'2026-12-28T10:01:00.000Z'
+        };
+        savedRows.unshift(row);
+        return {data:row,error:null};
+      }
+      case 'unsave_message': {
+        const index=savedRows.findIndex(row=>row.source_type===args.p_source_type&&row.source_id===args.p_source_id&&row.message_id===args.p_message_id);
+        if(index>=0) savedRows.splice(index,1);
+        return {data:index>=0,error:null};
+      }
       case 'get_hoviyat_messages_v2':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
@@ -148,7 +178,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
     channel,
     storage:{from:storageFrom}
   };
-  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers,storageFrom,storageUploads,storageRemovals};
+  return {client:client as SupabaseClient,rpc,from,channel,realtimeHandlers,storageFrom,storageUploads,storageRemovals,savedRows};
 }
 
 function makeDialogs(kind:'user'|'group'|'channel'='user') {
@@ -680,6 +710,72 @@ describe('HOVIYAT Supabase messages manager',()=>{
 
     expect(rpc).toHaveBeenCalledWith('post_channel_message',{
       p_channel_id:OTHER_UUID,p_type:'text',p_body:'Hoviyat channel post',p_media_url:null
+    });
+  });
+
+  it('loads the signed-in user peer as real Saved Messages history',async()=>{
+    const {client,rpc,savedRows}=makeBackend();
+    savedRows.push({
+      id:'00000000-0000-4000-8000-000000000505',user_id:SELF_UUID,
+      source_type:'private',source_id:'chat-uuid-1',message_id:MESSAGE_UUID,
+      body:'Saved from private chat',message_type:'text',media_url:null,duration:null,waveform:[],
+      sender_id:OTHER_UUID,sender_name:'Other Test',note:'important',
+      created_at:'2026-12-28T10:00:00.000Z'
+    });
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===17
+      ? {kind:'saved' as const,entityUuid:SELF_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+
+    const result=await manager.getHistory({peerId:17,limit:20});
+    const message=manager.getMessageByPeer(17,result.history[0]);
+
+    expect(result.history).toHaveLength(1);
+    expect(message?.message).toBe('Saved from private chat');
+    expect(message?.hoviyat_saved_source_type).toBe('private');
+    expect(message?.hoviyat_saved_source_id).toBe('chat-uuid-1');
+    expect(message?.hoviyat_saved_message_id).toBe(MESSAGE_UUID);
+    expect(message?.hoviyat_saved_note).toBe('important');
+    expect(rpc).toHaveBeenCalledWith('get_saved_messages',{p_limit:500});
+    expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_messages_v2',expect.anything());
+  });
+
+  it('saves an existing private message through the ownership-checked Saved Messages RPC',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===17
+      ? {kind:'saved' as const,entityUuid:SELF_UUID}
+      : peerId===42?{kind:'user' as const,entityUuid:OTHER_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+    await manager.getHistory({peerId:42,limit:20});
+    const source=manager.getMessageByPeer(42,100)!;
+
+    await manager.saveMessage(source,'important');
+
+    expect(rpc).toHaveBeenCalledWith('save_message',{
+      p_source_type:'private',p_source_id:'chat-uuid-1',p_message_id:MESSAGE_UUID,p_note:'important'
+    });
+    expect(rpc).toHaveBeenCalledWith('get_saved_messages',{p_limit:500});
+    expect(dialogs.getConversationInfo).toHaveBeenCalledWith(17);
+  });
+
+  it('writes and removes a personal note without exposing direct table INSERT',async()=>{
+    const {client,rpc}=makeBackend();
+    const users=new HoviyatUsersManager(client);
+    const dialogs={...makeDialogs(),getConversationInfo:vi.fn((peerId:number)=>peerId===17
+      ? {kind:'saved' as const,entityUuid:SELF_UUID}:undefined)};
+    const manager=new HoviyatMessagesManager(client,users,dialogs as any);
+
+    await manager.sendText({peerId:17,text:'A private note'});
+    const result=await manager.getHistory({peerId:17,limit:20});
+    const note=manager.getMessageByPeer(17,result.history[0]);
+    expect(note?.message).toBe('A private note');
+    expect(note?.hoviyat_saved_source_type).toBe('note');
+    expect(rpc).toHaveBeenCalledWith('hoviyat_add_saved_note',{p_body:'A private note'});
+
+    await manager.deleteMessages(17,[result.history[0]]);
+    expect(rpc).toHaveBeenCalledWith('unsave_message',{
+      p_source_type:'note',p_source_id:'self',p_message_id:'00000000-0000-4000-8000-000000000607'
     });
   });
 
