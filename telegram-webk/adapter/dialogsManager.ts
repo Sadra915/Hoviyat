@@ -4,7 +4,7 @@ import type {Chat, Dialog, PeerNotifySettings} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
 import type {HoviyatUsersManager} from './usersManager';
-import {readHoviyatState} from './stateStore';
+import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
@@ -44,6 +44,31 @@ export class HoviyatDialogsManager {
     private readonly supabase: SupabaseClient,
     private readonly users: HoviyatUsersManager
   ) {}
+
+  private manualUnreadMarks():Record<string,boolean> {
+    const value=(readHoviyatState() as any).unreadMarks;
+    return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+  }
+
+  private dialogUnreadFlags(peerId:number):Record<string,boolean> {
+    return this.manualUnreadMarks()[String(peerId)]?{unread_mark:true}:{};
+  }
+
+  async setManualUnreadMark(peerId:number,unread:boolean):Promise<void> {
+    const numeric=Number(peerId);
+    if(!Number.isSafeInteger(numeric)||numeric===0) throw new Error('HOVIYAT_INVALID_DIALOG_PEER');
+    const dialog=this.dialogs.get(numeric);
+    if(!dialog) throw new Error('HOVIYAT_DIALOG_NOT_FOUND');
+    const next={...this.manualUnreadMarks()};
+    if(unread) next[String(numeric)]=true;
+    else delete next[String(numeric)];
+    await dispatchHoviyatStateManager('setByKey',['unreadMarks',next]);
+    const updated={...dialog,pFlags:{...(dialog.pFlags||{})}};
+    if(unread) updated.pFlags.unread_mark=true;
+    else delete updated.pFlags.unread_mark;
+    this.dialogs.set(numeric,updated);
+    rootScope.dispatchEvent('dialog_unread',{peerId:numeric as any,dialog:updated});
+  }
 
   private dispatchDialogsUpdated():void {
     // The upstream dialogs_multiupdate listener expects [peerId,{dialog,topics}]
@@ -179,7 +204,7 @@ export class HoviyatDialogsManager {
     const now=Math.floor(Date.now()/1000);
     this.dialogs.set(selfPeerId,{
       _:'dialog',
-      pFlags:{},
+      pFlags:this.dialogUnreadFlags(selfPeerId),
       peer:{_:'peerUser',user_id:selfPeerId},
       peerId:selfPeerId as any,
       top_message:0,
@@ -201,7 +226,7 @@ export class HoviyatDialogsManager {
       const peerId=peerIdForUser(numeric);
       const dialog:Dialog.dialog={
         _:'dialog',
-        pFlags:{},
+        pFlags:this.dialogUnreadFlags(peerId),
         peer:{_:'peerUser',user_id:numeric},
         peerId:peerId as any,
         top_message:0,
@@ -255,7 +280,7 @@ export class HoviyatDialogsManager {
       this.chats.set(numeric,chat);
       reconcilePeer(peerId as any,chat as any);
       const dialog:Dialog.dialog={
-        _:'dialog', pFlags:{}, peer:{_:'peerChat',chat_id:numeric}, peerId:peerId as any,
+        _:'dialog', pFlags:this.dialogUnreadFlags(peerId), peer:{_:'peerChat',chat_id:numeric}, peerId:peerId as any,
         top_message:0, read_inbox_max_id:0, read_outbox_max_id:0,
         unread_count:Number(groupUnreadById.get(row.id)||0), unread_mentions_count:0,
         unread_reactions_count:0, unread_poll_votes_count:0, notify_settings:EMPTY_NOTIFY,
@@ -302,7 +327,7 @@ export class HoviyatDialogsManager {
       this.chats.set(numeric,chat);
       reconcilePeer(peerId as any,chat as any);
       const dialog:Dialog.dialog={
-        _:'dialog', pFlags:{}, peer:{_:'peerChannel',channel_id:numeric}, peerId:peerId as any,
+        _:'dialog', pFlags:this.dialogUnreadFlags(peerId), peer:{_:'peerChannel',channel_id:numeric}, peerId:peerId as any,
         top_message:0, read_inbox_max_id:0, read_outbox_max_id:0,
         unread_count:0, unread_mentions_count:0, unread_reactions_count:0,
         unread_poll_votes_count:0, notify_settings:EMPTY_NOTIFY, folder_id:0,
@@ -320,7 +345,7 @@ export class HoviyatDialogsManager {
       reconcilePeer(SERVICE_PEER_ID as any,serviceUser as any);
       const systemDialog:Dialog.dialog={
         _:'dialog',
-        pFlags:{},
+        pFlags:this.dialogUnreadFlags(SERVICE_PEER_ID),
         peer:{_:'peerUser',user_id:SERVICE_PEER_ID},
         peerId:SERVICE_PEER_ID as any,
         top_message:0,
