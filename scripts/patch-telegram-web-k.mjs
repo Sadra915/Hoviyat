@@ -1753,18 +1753,10 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     source=source.replace(importMarker,importMarker+"\nimport {openHoviyatStoriesCenter} from '@/hoviyat/storiesUi';");
   }
 
-  const returnMarker = [
-    "  return (",
-    "    <>",
-    "      {stories.ready && r}",
-    "    </>",
-    "  );"
-  ].join('\n');
-  if(!source.includes(returnMarker)) throw new Error('Stories list return anchor changed upstream.');
-  const replacement = [
-    "  return (",
-    "    <>",
-    "      {stories.ready && r}",
+  const storiesRenderMarker = "      {stories.ready && r}";
+  if(!source.includes(storiesRenderMarker)) throw new Error('Stories list render anchor changed upstream.');
+  const shortcut = [
+    storiesRenderMarker,
     "      {stories.ready && import.meta.env.VITE_HOVIYAT_MODE === 'true' &&",
     "        <button",
     "          type=\"button\"",
@@ -1774,17 +1766,14 @@ patch('src/components/stories/list.tsx', 'keep the HOVIYAT Stories center visibl
     "        >",
     "          استوری‌های هویت",
     "        </button>",
-    "      }",
-    "    </>",
-    "  );"
-  ].join('\n');
-  source=source.replace(returnMarker,replacement);
+    "      }"
+  ].join('\\n');
+  source=source.replace(storiesRenderMarker,shortcut);
   if(!source.includes('openHoviyatStoriesCenter()')||!source.includes('hoviyat-stories-center-shortcut')) {
     throw new Error('HOVIYAT Stories home shortcut was not installed.');
   }
   return source;
 });
-
 patch('src/components/sidebarLeft/tabs/settings.tsx', 'expose the HOVIYAT Stories center in original Web K Settings', (source) => {
   const importMarker = "import styles from '@components/sidebarLeft/tabs/settings.module.scss';";
   if(!source.includes(importMarker)) throw new Error('Settings styles import anchor changed upstream.');
