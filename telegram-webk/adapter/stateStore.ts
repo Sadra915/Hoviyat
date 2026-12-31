@@ -5,7 +5,32 @@ import {setAppSettingsSilent} from '@stores/appSettings';
 import {hoviyatSupabase} from './supabaseClient';
 
 let currentState:State=structuredClone(STATE_INIT);
-let currentSettings:StateSettings=structuredClone(COMMON_STATE_INIT.settings);
+const HOVIYAT_BRAND_COLOR=0xf47721;
+
+function applyHoviyatDefaultAccent(value:StateSettings):StateSettings {
+  const settings=structuredClone(value) as any;
+  const defaults=COMMON_STATE_INIT.settings as any;
+  for(const theme of settings.themes||[]) {
+    const defaultTheme=(defaults.themes||[]).find((item:any)=>item.name===theme.name);
+    if(!defaultTheme) continue;
+    for(const variant of theme.settings||[]) {
+      const defaultVariant=(defaultTheme.settings||[]).find((item:any)=>item.base_theme?._===variant.base_theme?._);
+      if(!defaultVariant) continue;
+      const sameAccent=Number(variant.accent_color)===Number(defaultVariant.accent_color);
+      const currentMessages=Array.isArray(variant.message_colors)?variant.message_colors:[];
+      const defaultMessages=Array.isArray(defaultVariant.message_colors)?defaultVariant.message_colors:[];
+      const sameMessageColors=JSON.stringify(currentMessages)===JSON.stringify(defaultMessages);
+      // Rebrand only untouched upstream presets; preserve user-selected custom accents.
+      if(sameAccent&&sameMessageColors) {
+        variant.accent_color=HOVIYAT_BRAND_COLOR;
+        variant.message_colors=[HOVIYAT_BRAND_COLOR];
+      }
+    }
+  }
+  return settings as StateSettings;
+}
+
+let currentSettings:StateSettings=applyHoviyatDefaultAccent(COMMON_STATE_INIT.settings);
 let loadedForUid:string|undefined;
 let loading:Promise<State>|undefined;
 
@@ -59,11 +84,11 @@ export async function loadHoviyatState(peerId:number):Promise<State> {
 
   loading=(async()=>{
     currentState={...structuredClone(STATE_INIT),authState:{_:'authStateSignedIn'},userId:peerId} as State;
-    currentSettings=structuredClone(COMMON_STATE_INIT.settings);
+    currentSettings=applyHoviyatDefaultAccent(COMMON_STATE_INIT.settings);
     const {data,error}=await hoviyatSupabase.from('hoviyat_webk_state').select('state_key,value').eq('uid',uid);
     if(error) throw error;
     for(const row of data||[]){
-      if(row.state_key==='settings') currentSettings=row.value as StateSettings;
+      if(row.state_key==='settings') currentSettings=applyHoviyatDefaultAccent(row.value as StateSettings);
       else if(persistedKeys.has(row.state_key)) (currentState as any)[row.state_key]=row.value;
     }
     setAppStateSilent(currentState);
@@ -78,7 +103,7 @@ export function readHoviyatSettings():StateSettings{return currentSettings;}
 
 export function seedHoviyatState(peerId:number):State {
   currentState={...structuredClone(STATE_INIT),authState:{_:'authStateSignedIn'},userId:peerId} as State;
-  currentSettings=structuredClone(COMMON_STATE_INIT.settings);
+  currentSettings=applyHoviyatDefaultAccent(COMMON_STATE_INIT.settings);
   setAppStateSilent(currentState);
   setAppSettingsSilent(currentSettings);
   return currentState;
