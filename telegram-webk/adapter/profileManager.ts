@@ -316,7 +316,7 @@ export class HoviyatProfileManager {
       // authenticated get_hoviyat_peer_users path. A missing full-profile view
       // row must not leave the Edit Profile tab permanently blank for that user.
       // This fallback is strictly self-only; other users still fail closed.
-      const self=await this.users.getSelf().catch(()=>undefined);
+      const self=await this.users.getSelf().catch((_error:unknown):undefined=>undefined);
       if(self&&Number(self.id)===id&&Boolean((self as any).pFlags?.self)) {
         const firstName=String((self as any).first_name||'');
         const lastName=String((self as any).last_name||'');
