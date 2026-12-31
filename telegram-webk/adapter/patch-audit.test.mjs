@@ -30,6 +30,7 @@ const repoRead = file => {
 };
 const authFunction=repoRead('supabase/functions/hoviyat-auth/index.ts');
 const hoviyatPatcher=repoRead('scripts/patch-telegram-web-k.mjs');
+const startupSmoke=repoRead('scripts/test-hoviyat-webk-startup.mjs');
 const legacyGroups=repoRead('archive/legacy-root-pwa/js/groups.js');
 const legacyChannels=repoRead('archive/legacy-root-pwa/js/channels.js');
 const legacyApp=repoRead('archive/legacy-root-pwa/js/app.js');
@@ -461,6 +462,10 @@ assert.ok(startupPatch.includes("value = value.replace(/telegram/gi, 'HOVIYAT');
 assert.ok(startupPatch.includes(String.raw`"        .replace(/\\bTelegram\\b/gi, 'HOVIYAT');"`),'downloaded locale patch must preserve the \b regex boundary in generated TypeScript instead of inserting a backspace character');
 assert.ok(startupPatch.includes("const repository = (process.env.GITHUB_REPOSITORY || 'Sadra915/Hoviyat').trim();")&&startupPatch.includes('const hoviyatPublicUrl = `https://${repositoryOwner.toLowerCase()}.github.io/${repositoryName}/`;')&&startupPatch.includes("source = source.replaceAll('https://web.telegram.org/k/', hoviyatPublicUrl);"),'canonical/OpenGraph/Twitter URLs must derive from the independent HOVIYAT destination repository');
 assert.ok(startupPatch.includes("patch('src/lib/lottie/lottieLoader.ts'")&&startupPatch.includes("].join('\\n');")&&!startupPatch.includes("].join('\\\\n');"),'Lottie patch must emit real newlines and never inject literal backslash-n sequences into TypeScript');
+assert.ok(startupPatch.includes("patch('src/lib/langPack.ts'")&&startupPatch.includes("export function setLangCode(langCode: string)")&&startupPatch.includes('I18n.loadLocalLangPack()')&&startupPatch.includes('I18n.applyLangPack(localPack)'),'HOVIYAT must apply the bundled locale without blocking first paint on IndexedDB cache reads');
+assert.ok(startupPatch.includes("language-cache-starting")&&startupPatch.includes("state-propagation-ready")&&startupPatch.includes("language-format-ready")&&startupPatch.includes("image-capabilities-nonblocking")&&startupPatch.includes("chat-ui-module-loading")&&startupPatch.includes("chat-ui-module-ready"),'startup must expose granular milestones after state-loaded rather than a generic 35-second timeout');
+assert.ok(startupSmoke.includes("const smokeSession=")&&startupSmoke.includes("page.addInitScript")&&startupSmoke.includes("page.route(supabaseUrl+'/**'")&&startupSmoke.includes("Authenticated startup fixture enabled"),'Chromium startup smoke must exercise an authenticated workerless boot path rather than stopping at the signup form');
+
 
 const bootstrapPatchStart=startupPatch.indexOf("patch('src/pages/bootstrapIm.ts'");
 const bootstrapPatchEnd=startupPatch.indexOf("patch('src/components/avatarNew.tsx'",bootstrapPatchStart);
