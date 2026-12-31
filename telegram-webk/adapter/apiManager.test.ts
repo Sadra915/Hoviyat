@@ -21,6 +21,12 @@ describe('HOVIYAT apiManager adapter',()=>{
     expect(manager.getPeerProfileColors()).toEqual({profileColors:[]});
   });
 
+  it('provides the real HOVIYAT database bio limit required by Edit Profile',()=>{
+    const manager=new HoviyatApiManager(economy);
+    expect(manager.getLimit('bio')).toBe(200);
+    expect(()=>manager.getLimit('unknown_field')).toThrow('HOVIYAT_UNSUPPORTED_API_LIMIT:unknown_field');
+  });
+
   it('returns a real browser-IANA timezone catalogue in the Web K TL shape',()=>{
     const manager=new HoviyatApiManager(economy);
     const result=manager.getTimezonesList();
