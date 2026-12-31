@@ -74,7 +74,7 @@ async function phoneLoginEmail(phone:string):Promise<string> {
   return 'p'+hash+'@login.hoviyat.invalid';
 }
 
-function showHoviyatPhoneAuthScreen():Promise<void> {
+function showHoviyatPhoneAuthScreen(initialMode:'login'|'signup'|'link'='login'):Promise<void> {
   return new Promise((resolve)=>{
     document.getElementById('hoviyat-phone-auth')?.remove();
     const root=document.createElement('main');
@@ -119,20 +119,30 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
     const note=document.createElement('p');
     note.textContent='شماره تلفن شناسه ورود است؛ در این نسخه کد تأیید پیامکی ارسال نمی‌شود.';
     note.style.cssText='margin:4px 0 0;color:#9e958e;font-size:11px;line-height:1.8;text-align:center';
-    let mode:'login'|'signup'='login';
+    let mode:'login'|'signup'|'link'=initialMode;
     const renderMode=()=>{
       const signup=mode==='signup';
-      heading.textContent=signup?'ساخت حساب هویت':'به هویت خوش آمدی';
-      intro.textContent=signup?'مشخصاتت را وارد کن تا حساب هویت ساخته شود.':'با شماره تلفن و رمز عبور وارد حساب هویت شو.';
-      username.wrap.style.display=signup?'grid':'none';
-      displayName.wrap.style.display=signup?'grid':'none';
-      username.input.required=signup;displayName.input.required=false;
-      submit.textContent=signup?'ساخت حساب':'ورود';
-      switcher.textContent=signup?'قبلاً حساب ساخته‌ام؛ ورود':'حساب جدید می‌خواهم';
-      password.input.autocomplete=signup?'new-password':'current-password';
+      const link=mode==='link';
+      const needsProfile=signup||link;
+      heading.textContent=link?'اتصال شماره به حساب قبلی':signup?'ساخت حساب هویت':'به هویت خوش آمدی';
+      intro.textContent=link
+        ?'حساب فعلی و شناسه‌ات حفظ می‌شود؛ شماره و رمز را برای فعال‌کردن ورود دائمی وارد کن.'
+        :signup?'مشخصاتت را وارد کن تا حساب هویت ساخته شود.':'با شماره تلفن و رمز عبور وارد حساب هویت شو.';
+      username.wrap.style.display=needsProfile?'grid':'none';
+      displayName.wrap.style.display=needsProfile?'grid':'none';
+      username.input.required=needsProfile;displayName.input.required=false;
+      submit.textContent=link?'اتصال و ادامه':signup?'ساخت حساب':'ورود';
+      switcher.textContent=link?'ورود به حساب دیگر':signup?'قبلاً حساب ساخته‌ام؛ ورود':'حساب جدید می‌خواهم';
+      password.input.autocomplete=signup||link?'new-password':'current-password';
+      note.textContent=link
+        ?'این فرایند حساب فعلی و گفتگوهای آن را نگه می‌دارد. پیامک ارسال نمی‌شود و شماره در این نسخه تأییدشده محسوب نمی‌شود.'
+        :'شماره تلفن شناسه ورود است؛ در این نسخه کد تأیید پیامکی ارسال نمی‌شود.';
       status.textContent='';
     };
-    switcher.addEventListener('click',()=>{mode=mode==='login'?'signup':'login';renderMode();});
+    switcher.addEventListener('click',()=>{
+      mode=mode==='login'?'signup':'login';
+      renderMode();
+    });
     form.addEventListener('submit',async(event)=>{
       event.preventDefault();
       if(submit.disabled)return;
@@ -140,7 +150,17 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
       try{
         const normalizedPhone=normalizeLoginPhone(phone.input.value);
         if(password.input.value.length<10||password.input.value.length>128) throw new Error('رمز عبور باید حداقل ۱۰ و حداکثر ۱۲۸ نویسه باشد.');
-        if(mode==='signup'){
+        if(mode==='link'){
+          const handle=username.input.value.trim().replace(/^@/,'').toLowerCase();
+          if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('نام کاربری باید ۳ تا ۲۰ نویسه انگلیسی، عدد یا _ باشد.');
+          const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-auth',{
+            body:{action:'link_device',phone:normalizedPhone,password:password.input.value,username:handle,displayName:displayName.input.value.trim()}
+          });
+          if(error) throw error;
+          if(!data?.access_token||!data?.refresh_token) throw new Error(data?.message||'نشست حساب قبلی دریافت نشد.');
+          const {error:setError}=await hoviyatSupabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+          if(setError) throw setError;
+        }else if(mode==='signup'){
           const handle=username.input.value.trim().replace(/^@/,'').toLowerCase();
           if(!/^[a-z0-9_]{3,20}$/.test(handle)) throw new Error('نام کاربری باید ۳ تا ۲۰ نویسه انگلیسی، عدد یا _ باشد.');
           const {data,error}=await hoviyatSupabase.functions.invoke('hoviyat-auth',{
@@ -166,7 +186,8 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
         }
         const code=String(responsePayload?.error||responsePayload?.code||'');
         const serverMessage=typeof responsePayload?.message==='string'?responsePayload.message:'';
-        if(mode==='signup'&&Number(context?.status||0)===409) {
+        const wasLinkMode=mode==='link';
+        if((mode==='signup'||wasLinkMode)&&Number(context?.status||0)===409) {
           // A deterministic phone alias can already exist after a previous signup
           // attempt. The Edge Function returns a generic conflict; safely try the
           // same credentials against Supabase Auth so a legitimate retry can finish.
@@ -187,7 +208,9 @@ function showHoviyatPhoneAuthScreen():Promise<void> {
           }
           mode='login';
           renderMode();
-          message='این شماره قبلاً حساب هویت دارد. رمز عبور واردشده برای ورود تأیید نشد؛ حالت ورود فعال شد. شماره و رمز صحیح حساب قبلی را وارد کن.';
+          message=wasLinkMode
+            ?'اتصال حساب کامل نشد. حساب قبلی حذف نشده؛ شماره را بررسی کن یا بعداً دوباره تلاش کن.'
+            :'این شماره قبلاً حساب هویت دارد. رمز عبور واردشده برای ورود تأیید نشد؛ حالت ورود فعال شد. شماره و رمز صحیح حساب قبلی را وارد کن.';
         } else if(serverMessage) {
           message=serverMessage;
         } else if(code==='SIGNUP_RATE_LIMITED') {
@@ -220,11 +243,27 @@ async function ensureHoviyatPhoneIdentity():Promise<void> {
   const {data:existing,error:sessionError}=await hoviyatSupabase.auth.getSession();
   if(sessionError) throw sessionError;
 
-  // Older releases silently provisioned device-only identities. A saved session
-  // is not proof that this account has a phone-login identifier.
-  if(existing.session?.user&&await hasPhoneLoginIdentifier()) return;
-
-  await showHoviyatPhoneAuthScreen();
+  // Upgrade a legacy device-only account in place. The Edge Function verifies
+  // the existing bearer token and changes its login identifier without replacing
+  // the user's UUID, chats, messages, profile or memberships.
+  if(existing.session?.user) {
+    const {data:authData,error:authError}=await hoviyatSupabase.auth.getUser();
+    if(authError) throw authError;
+    const user=authData.user;
+    const email=String(user?.email||'').toLowerCase();
+    const isLegacyDevice=Boolean(user)
+      && user?.app_metadata?.hoviyat_identity_mode==='device'
+      && /^device-[0-9a-f-]{36}@device\.hoviyat\.invalid$/i.test(email);
+    if(isLegacyDevice) {
+      await showHoviyatPhoneAuthScreen('link');
+    } else if(await hasPhoneLoginIdentifier()) {
+      return;
+    } else {
+      await showHoviyatPhoneAuthScreen('signup');
+    }
+  } else {
+    await showHoviyatPhoneAuthScreen('login');
+  }
   const {data,error}=await hoviyatSupabase.auth.getSession();
   if(error) throw error;
   if(!data.session?.user) throw new Error('HOVIYAT_AUTH_SESSION_MISSING');
