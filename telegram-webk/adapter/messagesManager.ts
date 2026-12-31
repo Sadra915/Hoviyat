@@ -763,6 +763,42 @@ export class HoviyatMessagesManager {
     };
   }
 
+  async reloadMessage(peerId:number,messageId:number,overwrite=false):Promise<any|undefined> {
+    if(!Number.isSafeInteger(peerId)||peerId===0||!Number.isSafeInteger(messageId)||messageId<=0) {
+      throw new Error('HOVIYAT_INVALID_MESSAGE_IDENTITY');
+    }
+    const cached=this.getMessageByPeer(peerId,messageId);
+    if(cached&&!overwrite) return cached;
+
+    // The HOVIYAT history RPC is the source of truth. Refresh the latest
+    // bounded page and only return the requested message if its real native
+    // identity is present in that response.
+    await this.getHistory({peerId,limit:200});
+    const message=this.getMessageByPeer(peerId,messageId);
+    rootScope.dispatchEvent('messages_downloaded',{peerId,mids:[messageId]});
+    return message;
+  }
+
+  async reloadMessages(peerId:number,messageIds:number[],overwrite=false):Promise<any[]> {
+    const ids=[...new Set((messageIds||[]).map(Number))]
+      .filter(id=>Number.isSafeInteger(id)&&id>0);
+    if(!ids.length) return [];
+    await this.getHistory({peerId,limit:200});
+    const messages=ids.map(id=>this.getMessageByPeer(peerId,id)).filter(Boolean);
+    rootScope.dispatchEvent('messages_downloaded',{peerId,mids:ids});
+    return messages;
+  }
+
+  async fetchMessageReplyTo(message:any):Promise<any|undefined> {
+    if(!message) return undefined;
+    const peerId=Number(message.peerId);
+    const replyToMid=Number(message.reply_to_mid);
+    if(!Number.isSafeInteger(peerId)||peerId===0||!Number.isSafeInteger(replyToMid)||replyToMid<=0) {
+      return undefined;
+    }
+    return this.reloadMessage(peerId,replyToMid);
+  }
+
   getMessageByPeer(peerId:number,messageId:number):any|undefined {
     return this.messagesByPeer.get(peerId)?.get(messageId);
   }
