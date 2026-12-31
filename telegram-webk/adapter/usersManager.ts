@@ -3,6 +3,7 @@ import type {User as MTUser, UserStatus} from '@layer';
 import {reconcilePeer} from '@stores/peers';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
 import rootScope from '@lib/rootScope';
+import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 
 type HoviyatPeerUserRow = {
   peer_id: number | string;
@@ -457,6 +458,60 @@ export class HoviyatUsersManager {
       blocked:Boolean(data),
       blockedMyStoriesFrom:blockMyStoriesFrom===undefined?undefined:Boolean(block)
     });
+  }
+
+  private recentPeerId(value:unknown):number|undefined {
+    if(typeof value==='number'&&Number.isSafeInteger(value)&&value!==0) return value;
+    if(typeof value==='string'&&/^-?\\d+$/.test(value)) {
+      const parsed=Number(value);
+      return Number.isSafeInteger(parsed)&&parsed!==0?parsed:undefined;
+    }
+    if(value&&typeof value==='object') {
+      const peer=value as Record<string,unknown>;
+      if(peer._==='peerUser'&&Number.isSafeInteger(Number(peer.user_id))&&Number(peer.user_id)>0) return Number(peer.user_id);
+      if(peer._==='peerChat'&&Number.isSafeInteger(Number(peer.chat_id))&&Number(peer.chat_id)>0) return -Number(peer.chat_id);
+      if(peer._==='peerChannel'&&Number.isSafeInteger(Number(peer.channel_id))&&Number(peer.channel_id)>0) return -Number(peer.channel_id);
+      if(typeof peer.peerId==='number'&&Number.isSafeInteger(peer.peerId)&&peer.peerId!==0) return peer.peerId;
+    }
+    return undefined;
+  }
+
+  private async updateRecentPeerList(
+    stateKey:'recentSearch'|'recentlyClosedChats',
+    value:unknown,
+    remove=false
+  ):Promise<void> {
+    const peerId=this.recentPeerId(value);
+    if(peerId===undefined) return;
+    const state=readHoviyatState() as any;
+    const current=Array.isArray(state[stateKey])?state[stateKey] as unknown[]:[];
+    const next=current
+      .map(item=>this.recentPeerId(item))
+      .filter((item):item is number=>item!==undefined)
+      .filter(item=>item!==peerId);
+    if(!remove) next.unshift(peerId);
+    next.splice(20);
+    await dispatchHoviyatStateManager('pushToState',[stateKey,next]);
+  }
+
+  async indexMyself():Promise<void> {
+    await this.getSelf();
+  }
+
+  async pushRecentSearch(peerId:unknown):Promise<void> {
+    await this.updateRecentPeerList('recentSearch',peerId);
+  }
+
+  async removeRecentSearch(peerId:unknown):Promise<void> {
+    await this.updateRecentPeerList('recentSearch',peerId,true);
+  }
+
+  async pushRecentlyClosedChat(peerId:unknown):Promise<void> {
+    await this.updateRecentPeerList('recentlyClosedChats',peerId);
+  }
+
+  async clearRecentSearch():Promise<void> {
+    await dispatchHoviyatStateManager('pushToState',['recentSearch',[]]);
   }
 
   async getHoviyatUserUuid(id: unknown): Promise<string> {
