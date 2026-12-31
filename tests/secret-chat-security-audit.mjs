@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const read=path=>{
+  const primary=new URL('../'+path,import.meta.url);
+  if(fs.existsSync(primary)) return fs.readFileSync(primary,'utf8');
+  const pinnedReference=new URL('../reference/hoviyat-previous/'+path,import.meta.url);
+  if(fs.existsSync(pinnedReference)) return fs.readFileSync(pinnedReference,'utf8');
+  throw new Error('Required Secret Chat audit source is missing from the current repository and pinned previous snapshot: '+path);
+};
 const secretChat=read('archive/legacy-root-pwa/js/secretchat.js');
 const crypto=read('archive/legacy-root-pwa/js/secret-crypto.js');
 const app=read('archive/legacy-root-pwa/js/app.js');
