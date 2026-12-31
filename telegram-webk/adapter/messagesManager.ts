@@ -809,6 +809,19 @@ export class HoviyatMessagesManager {
     }
     return undefined;
   }
+
+  getRichMessage(peerId:number,messageId:number):Promise<any|undefined> {
+    const message=this.getMessageByPeer(Number(peerId),Number(messageId));
+    // HOVIYAT currently stores plain text and media descriptors, not Telegram
+    // rich-message documents. Preserve the native Promise contract but return
+    // only rich content already attached by a real HOVIYAT renderer.
+    return Promise.resolve(message?.rich_message);
+  }
+
+  async refreshRichMessage(peerId:number,messageId:number):Promise<any|undefined> {
+    const message=await this.reloadMessage(Number(peerId),Number(messageId),true);
+    return message?.rich_message;
+  }
   getDialogOnly(peerId:number) { return this.dialogs.getDialogOnly(peerId); }
   getConversationPreviews(peerIds:number[]) {
     return [...new Set(peerIds)].map(peerId=>({
