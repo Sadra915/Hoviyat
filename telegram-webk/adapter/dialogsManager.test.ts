@@ -67,7 +67,7 @@ describe('HOVIYAT dialog folders and pin order',()=>{
   });
 
   it('clears only the requested manual unread marker and restores stored flags after reload',async()=>{
-    backend.state.unreadMarks={42:true,-7:true};
+    backend.state.unreadMarks={'42':true,'-7':true};
     const internals=manager as any;
     expect(internals.dialogUnreadFlags(42)).toEqual({unread_mark:true});
     await manager.setManualUnreadMark(42,false);
