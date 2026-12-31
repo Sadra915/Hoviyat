@@ -1325,11 +1325,8 @@ export class HoviyatMessagesManager {
     if(options?.monoforumThreadId||options?.threadOrSavedId) {
       throw new Error('HOVIYAT_FORUM_OR_SAVED_THREAD_UNREAD_NOT_SUPPORTED');
     }
-    const info=this.requireConversation(peerId);
-    if(info.kind==='system'&&options?.read===false) {
-      const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
-      if(error) throw error;
-    } else if(options?.read) {
+    this.requireConversation(peerId);
+    if(options?.read) {
       await this.readHistory({peerId});
       return;
     }
