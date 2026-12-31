@@ -98,12 +98,36 @@ Deno.serve(async (req: Request) => {
     return respond(503, { error: "DEVICE_ACCOUNT_CREATE_FAILED" }, origin);
   }
 
-  const { data: sessionData, error: signInError } = await publicAuth.auth.signInWithPassword({
-    email,
-    password,
-  });
-  if (signInError || !sessionData.session) {
-    await admin.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+  // Auth can briefly return 5xx while the project is warming up. Retry only
+  // transient failures; invalid credentials/configuration are not retried.
+  let sessionData: Awaited<ReturnType<typeof publicAuth.auth.signInWithPassword>>["data"] | null = null;
+  let signInError: Awaited<ReturnType<typeof publicAuth.auth.signInWithPassword>>["error"] = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const result = await publicAuth.auth.signInWithPassword({ email, password });
+    sessionData = result.data;
+    signInError = result.error;
+    if (!signInError && sessionData.session) break;
+
+    const status = Number((signInError as { status?: number } | null)?.status ?? 0);
+    const code = String((signInError as { code?: string } | null)?.code ?? "unknown").slice(0, 80);
+    console.error("HOVIYAT_DEVICE_SESSION_SIGN_IN_FAILED", JSON.stringify({
+      attempt,
+      status,
+      code,
+      message: String(signInError?.message ?? "No session returned").slice(0, 180),
+    }));
+    if (attempt < 3 && (status >= 500 || status === 0)) {
+      await new Promise(resolve => setTimeout(resolve, attempt * 1200));
+      continue;
+    }
+    break;
+  }
+
+  if (signInError || !sessionData?.session) {
+    const { error: cleanupError } = await admin.auth.admin.deleteUser(created.user.id);
+    if (cleanupError) {
+      console.error("HOVIYAT_DEVICE_PROBE_CLEANUP_FAILED", cleanupError.code ?? "unknown");
+    }
     return respond(503, { error: "DEVICE_SESSION_CREATE_FAILED" }, origin);
   }
 
