@@ -324,7 +324,7 @@ assert.ok(authFunction.includes('authClient.auth.getUser(accessToken)')&&authFun
 assert.ok(authFunction.includes('service_bind_hoviyat_phone_login_identifier')&&authFunction.includes('linked_existing_account: true'),'device-account linking must bind the phone and return a session for the original account');
 assert.ok(bridge.includes("'saveMessage','unsaveMessage'"),'Saved Messages persistence actions must be exposed through the fail-closed manager bridge');
 assert.ok(hoviyatPatcher.includes("patch('src/components/chat/contextMenu.ts'")&&hoviyatPatcher.includes('saveMessage(this.message)'),'native message context menu must invoke HOVIYAT Saved Messages with the actual source message');
-assert.ok(hoviyatPatcher.includes("text: 'Save'")&&hoviyatPatcher.includes("icon: 'saved'"),'Save to Saved Messages must be a visible native context-menu action');
+assert.ok(hoviyatPatcher.includes("text: 'Save'")&&hoviyatPatcher.includes("icon: 'savedmessages'"),'Save to Saved Messages must be a visible native context-menu action');
 assert.ok(authGate.includes('sync_hoviyat_device_session'),'an authenticated phone/password account must register its device session');
 assert.ok(!authGate.includes("functions.invoke('hoviyat-device-auth'"),'silent device-account bootstrap must not bypass the required phone registration/login screen');
 assert.ok(!authGate.includes('verifyOtp'),'phone login must not claim OTP verification when no SMS provider is configured');
