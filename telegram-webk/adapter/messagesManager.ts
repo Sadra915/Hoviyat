@@ -4,6 +4,7 @@ import type {HoviyatUsersManager} from './usersManager';
 import type {HoviyatDialogsManager} from './dialogsManager';
 import {SERVICE_PEER_ID} from '@appManagers/constants';
 import rootScope from '@lib/rootScope';
+import {readHoviyatState} from './stateStore';
 
 type ConversationInfo={kind:'user'|'group'|'channel'|'system'|'saved';entityUuid:string};
 type SystemMessageRow={message_id:number|string;event_id:string;title:string;body:string;created_at:string;read_at:string|null;event_type:string};
@@ -156,7 +157,7 @@ export class HoviyatMessagesManager {
     return chat.id;
   }
 
-  private async getRows(peerId:number,limit:number,before?:string):Promise<{kind:'chat'|'group'|'channel'|'saved';conversationKey:string;rows:HoviyatMessageRow[]}> {
+  private async getRows(peerId:number,limit:number,before?:string,threadId?:number):Promise<{kind:'chat'|'group'|'channel'|'saved';conversationKey:string;rows:HoviyatMessageRow[]}> {
     const info=this.requireConversation(peerId);
     if(info.kind==='saved') {
       const {data,error}=await this.supabase.rpc('get_saved_messages',{p_limit:500});
@@ -184,6 +185,16 @@ export class HoviyatMessagesManager {
       });
       if(error) throw error;
       return {kind:'chat',conversationKey:chatId,rows:(data||[]) as ChatMessageRow[]};
+    }
+    if(info.kind==='group'&&this.dialogs.isForum(peerId)&&threadId!==undefined) {
+      const {data,error}=await this.supabase.rpc('hoviyat_get_forum_topic_history',{
+        p_group_id:info.entityUuid,
+        p_topic_id:Number(threadId),
+        p_limit:limit,
+        p_before:before||null
+      });
+      if(error) throw error;
+      return {kind:'group',conversationKey:info.entityUuid,rows:(data||[]) as GroupMessageRow[]};
     }
     const {data,error}=await this.supabase.rpc('get_hoviyat_messages_v2',{
       p_peer_id:peerId,
@@ -650,6 +661,7 @@ export class HoviyatMessagesManager {
       reply_to_mid:replyToId,
       grouped_id:undefined,
       hoviyat_uuid:messageUuid,
+      hoviyat_topic_uuid:(row as any).topic_id||undefined,
       hoviyat_type:row.type,
       hoviyat_media_url:row.media_url||undefined,
       hoviyat_media_type:row.media_url?row.type:undefined,
@@ -726,7 +738,8 @@ export class HoviyatMessagesManager {
     const before=Number(options?.offsetId)>0 && Number(options?.addOffset)<=0
       ? await this.getBeforeTimestamp(peerId,Number(options.offsetId))
       : undefined;
-    const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before);
+    const threadId=Number(options?.threadId||options?.thread_or_saved_id||0)||undefined;
+    const {kind,conversationKey,rows}=await this.getRows(peerId,limit,before,threadId);
     await this.ensureRealtimeSubscription(peerId,kind,conversationKey);
     const info=this.requireConversation(peerId);
     const [messageIds,senderIds]=await Promise.all([
@@ -1006,12 +1019,27 @@ export class HoviyatMessagesManager {
         if(error) throw error;
         result=data;
       } else if(info.kind==='group') {
-        const {data,error}=await this.supabase.rpc('send_group_message',{
-          p_group_id:info.entityUuid,p_type:mediaType,p_body:caption||null,
-          p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid
-        });
-        if(error) throw error;
-        result=data;
+        const threadId=Number(options?.threadId||options?.thread_or_saved_id||0);
+        if(this.dialogs.isForum(peerId)) {
+          const {data:topicUuid,error:topicError}=await this.supabase.rpc('hoviyat_resolve_forum_topic',{
+            p_group_id:info.entityUuid,p_topic_id:threadId>0?threadId:1
+          });
+          if(topicError) throw topicError;
+          const {data,error}=await this.supabase.rpc('send_group_message',{
+            p_group_id:info.entityUuid,p_type:mediaType,p_body:caption||null,
+            p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid,
+            p_topic_id:topicUuid
+          });
+          if(error) throw error;
+          result=data;
+        } else {
+          const {data,error}=await this.supabase.rpc('send_group_message',{
+            p_group_id:info.entityUuid,p_type:mediaType,p_body:caption||null,
+            p_media_url:mediaUrl,p_duration:null,p_waveform:[],p_reply_to:replyUuid
+          });
+          if(error) throw error;
+          result=data;
+        }
       } else {
         const {data,error}=await this.supabase.rpc('post_channel_message',{
           p_channel_id:info.entityUuid,p_type:mediaType,p_body:caption||null,p_media_url:mediaUrl
@@ -1120,11 +1148,25 @@ export class HoviyatMessagesManager {
       if(error) throw error;
       result=data;
     } else {
-      const {data,error}=await this.supabase.rpc('send_group_message',{
-        p_group_id:info.entityUuid,p_type:'text',p_body:text,p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:replyUuid||null
-      });
-      if(error) throw error;
-      result=data;
+      const threadId=Number(options?.threadId||options?.thread_or_saved_id||0);
+      if(this.dialogs.isForum(peerId)) {
+        const {data:topicUuid,error:topicError}=await this.supabase.rpc('hoviyat_resolve_forum_topic',{
+          p_group_id:info.entityUuid,p_topic_id:threadId>0?threadId:1
+        });
+        if(topicError) throw topicError;
+        const {data,error}=await this.supabase.rpc('send_group_message',{
+          p_group_id:info.entityUuid,p_type:'text',p_body:text,p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:replyUuid||null,
+          p_topic_id:topicUuid
+        });
+        if(error) throw error;
+        result=data;
+      } else {
+        const {data,error}=await this.supabase.rpc('send_group_message',{
+          p_group_id:info.entityUuid,p_type:'text',p_body:text,p_media_url:null,p_duration:null,p_waveform:[],p_reply_to:replyUuid||null
+        });
+        if(error) throw error;
+        result=data;
+      }
     }
     const row=result as HoviyatMessageRow;
     const [messageIds,senderIds]=await Promise.all([
@@ -1134,6 +1176,152 @@ export class HoviyatMessagesManager {
     const mid=messageIds.get(row.id);
     const senderId=senderIds.get(row.sender_id)||selfPeerId;
     if(mid) this.cache(peerId,this.toMessage(peerId,mid,row.id,row,senderId,selfUuid),row.id);
+  }
+
+
+  async getTopMessages(options:any):Promise<any> {
+    const folderId=Number(options?.folderId??options?.filterId??0);
+    const limit=Math.max(1,Math.min(200,Number(options?.limit)||50));
+    const query=String(options?.query||'').trim();
+    if(folderId<0||Number(options?.filterType)===1) {
+      if(folderId>=0) throw new Error('HOVIYAT_FORUM_PEER_REQUIRED');
+      const all=await this.dialogs.getForumTopics(folderId);
+      let topics=all.filter((topic:any)=>!topic.pFlags?.hidden);
+      if(query) {
+        const indexed=this.dialogs.getForumTopicsCache(folderId).index.search(query) as Set<number>;
+        topics=topics.filter((topic:any)=>indexed.has(Number(topic.id)));
+      }
+      const offsetId=Number(options?.offsetTopic?.id||0);
+      const offset=offsetId>0?Math.max(0,topics.findIndex((topic:any)=>Number(topic.id)===offsetId)+1):0;
+      const dialogs=topics.slice(offset,offset+limit);
+      this.dialogs.updateForumTopicsPaginationOffsets(folderId,dialogs);
+      return {isEnd:offset+dialogs.length>=topics.length,count:topics.length,dialogs};
+    }
+    const result=await this.dialogs.getDialogs({filterId:folderId,limit});
+    return {isEnd:result.isEnd,count:result.count,dialogs:result.dialogs};
+  }
+
+  private isTopicMuted(peerId:number,topicId:number):boolean {
+    const state=readHoviyatState() as any;
+    const settings=state?.notifySettings||{};
+    const key=String(peerId)+'_'+String(topicId);
+    const value=settings.notifyForumTopic?.[key]||settings.notifyPeer?.[String(peerId)]||{};
+    return Boolean(value.silent)||Number(value.mute_until||0)>Math.floor(Date.now()/1000);
+  }
+
+  getTopicsSelectionActions(peerId:number,topicIds:number[]):Record<string,boolean> {
+    const topics=(topicIds||[]).map(id=>this.dialogs.getForumTopic(peerId,Number(id)));
+    if(!topics.length||topics.some(topic=>!topic)) return {};
+    let unread=0,muted=0,canPin=0,canUnpin=0,closed=0,open=0,canHide=0,canShow=0,canDelete=0;
+    for(const topic of topics) {
+      if(Number(topic.unread_count||0)>0) unread++;
+      if(this.isTopicMuted(peerId,Number(topic.id))) muted++;
+      const canManage=this.dialogs.canManageTopic(topic);
+      const general=Number(topic.id)===1;
+      if(canManage&&Number(topic.id)!==1) canDelete++;
+      if(!canManage) continue;
+      if(!topic.pFlags?.hidden) {
+        if(topic.pFlags?.pinned) canUnpin++; else canPin++;
+        if(topic.pFlags?.closed) closed++; else open++;
+      }
+      if(general) {
+        if(topic.pFlags?.hidden) canShow++; else canHide++;
+      }
+    }
+    const actions:Record<string,boolean>={};
+    if(unread) actions.read=true;
+    actions.mute=!muted;
+    if(canPin===1&&!canUnpin) actions.pin=true;
+    else if(canUnpin===1&&!canPin) actions.pin=false;
+    if(!closed&&open) actions.close=true;
+    else if(!open&&closed) actions.close=false;
+    if(topics.length===1) {
+      if(canHide) actions.hide=true;
+      else if(canShow) actions.hide=false;
+    }
+    if(canDelete===topics.length) actions.delete=true;
+    return actions;
+  }
+
+  async readTopics(options:{peerId:number;topicIds:number[]}):Promise<void> {
+    await Promise.all((options.topicIds||[]).map(async topicId=>{
+      const topic=await this.dialogs.getForumTopicOrReload(options.peerId,Number(topicId));
+      if(!topic||!Number(topic.unread_count||0)) return;
+      await this.readHistory({peerId:options.peerId,threadId:Number(topicId)});
+    }));
+  }
+
+  async editForumTopic(options:any):Promise<boolean> {
+    const peerId=Number(options?.peerId),topicId=Number(options?.topicId);
+    const info=this.requireConversation(peerId);
+    if(info.kind!=='group'||!this.dialogs.isForum(peerId)) throw new Error('HOVIYAT_FORUM_NOT_ENABLED');
+    const {data,error}=await this.supabase.rpc('hoviyat_update_forum_topic',{
+      p_group_id:info.entityUuid,
+      p_topic_id:topicId,
+      p_title:options?.title??null,
+      p_icon_color:options?.iconColor??options?.icon_color??null,
+      p_icon_emoji_id:options?.iconEmojiId??options?.icon_emoji_id??null,
+      p_closed:options?.closed??null,
+      p_hidden:options?.hidden??null,
+      p_pinned:options?.pinned??null
+    });
+    if(error) throw error;
+    await this.dialogs.getForumTopics(peerId,true);
+    rootScope.dispatchEvent('dialogs_multiupdate',[[peerId,{dialog:this.dialogs.getDialogOnly(peerId),topics:this.dialogs.getForumTopicsCache(peerId).topics}]] as any);
+    return Boolean(data);
+  }
+
+  async createForumTopic(options:any):Promise<number> {
+    const peerId=Number(options?.peerId);
+    const title=String(options?.title||'').trim();
+    const info=this.requireConversation(peerId);
+    if(info.kind!=='group'||!this.dialogs.isForum(peerId)) throw new Error('HOVIYAT_FORUM_NOT_ENABLED');
+    if(!title) throw new Error('HOVIYAT_FORUM_INVALID_TITLE');
+    const {data,error}=await this.supabase.rpc('hoviyat_create_forum_topic',{
+      p_group_id:info.entityUuid,
+      p_title:title,
+      p_icon_color:Number(options?.iconColor||0),
+      p_icon_emoji_id:options?.iconEmojiId?String(options.iconEmojiId):null
+    });
+    if(error) throw error;
+    const row=Array.isArray(data)?data[0]:data;
+    const topicId=Number(row?.topic_id);
+    if(!Number.isSafeInteger(topicId)||topicId<=0) throw new Error('HOVIYAT_FORUM_CREATE_RESULT_INVALID');
+    await this.dialogs.getForumTopics(peerId,true);
+    return topicId;
+  }
+
+  async toggleTopicsClosed(options:{peerId:number;topicIds:number[];closed:boolean}):Promise<void> {
+    await Promise.all(options.topicIds.map(topicId=>this.editForumTopic({
+      peerId:options.peerId,topicId,closed:options.closed
+    })));
+  }
+
+  async deleteTopics(options:{peerId:number;topicIds:number[]}):Promise<void> {
+    const peerId=Number(options.peerId);
+    const info=this.requireConversation(peerId);
+    if(info.kind!=='group'||!this.dialogs.isForum(peerId)) throw new Error('HOVIYAT_FORUM_NOT_ENABLED');
+    for(const topicId of options.topicIds||[]) {
+      const {error}=await this.supabase.rpc('hoviyat_delete_forum_topic',{
+        p_group_id:info.entityUuid,p_topic_id:Number(topicId)
+      });
+      if(error) throw error;
+    }
+    this.dialogs.flushForumTopicsCache(peerId);
+    await this.dialogs.getForumTopics(peerId,true);
+    rootScope.dispatchEvent('dialogs_multiupdate',[[peerId,{dialog:this.dialogs.getDialogOnly(peerId),topics:this.dialogs.getForumTopicsCache(peerId).topics}]] as any);
+  }
+
+  async toggleDialogPin(options:any):Promise<void> {
+    const peerId=Number(options?.peerId),topicId=Number(options?.topicOrSavedId??options?.threadId);
+    if(!Number.isSafeInteger(peerId)||!Number.isSafeInteger(topicId)||topicId<=0) throw new Error('HOVIYAT_INVALID_FORUM_TOPIC');
+    const topic=await this.dialogs.getForumTopicOrReload(peerId,topicId);
+    if(!topic) throw new Error('HOVIYAT_FORUM_TOPIC_NOT_FOUND');
+    await this.editForumTopic({peerId,topicId,pinned:!Boolean(topic.pFlags?.pinned)});
+  }
+
+  async deleteForumTopicHistory(options:any):Promise<void> {
+    return this.deleteTopics({peerId:Number(options?.peerId),topicIds:[Number(options?.threadId||options?.topicId)]});
   }
 
   async addToSavedMessages(messageOrOptions:any,note=''):Promise<any> {
@@ -1335,10 +1523,21 @@ export class HoviyatMessagesManager {
   async markDialogUnread(options:any):Promise<void> {
     const peerId=Number(options?.peerId);
     if(!Number.isSafeInteger(peerId)||peerId===0) throw new Error('HOVIYAT_INVALID_DIALOG_PEER');
-    if(options?.monoforumThreadId||options?.threadOrSavedId) {
-      throw new Error('HOVIYAT_FORUM_OR_SAVED_THREAD_UNREAD_NOT_SUPPORTED');
+    const threadId=Number(options?.threadId||options?.threadOrSavedId||0);
+    const info=this.requireConversation(peerId);
+    if(options?.monoforumThreadId) throw new Error('HOVIYAT_MONOFORUM_UNREAD_NOT_SUPPORTED');
+    if(threadId>0&&info.kind==='group'&&this.dialogs.isForum(peerId)) {
+      if(options?.read) await this.readHistory({peerId,threadId});
+      else {
+        const {error}=await this.supabase.rpc('hoviyat_mark_forum_topic_read',{
+          p_group_id:info.entityUuid,p_topic_id:threadId,p_unread:true
+        });
+        if(error) throw error;
+      }
+      rootScope.dispatchEvent('history_reload',peerId as any);
+      return;
     }
-    this.requireConversation(peerId);
+    if(threadId>0&&info.kind!=='saved') throw new Error('HOVIYAT_THREAD_NOT_FOUND');
     if(options?.read) {
       await this.readHistory({peerId});
       return;
@@ -1351,6 +1550,20 @@ export class HoviyatMessagesManager {
   async readHistory(options:any):Promise<void> {
     const peerId=Number(options?.peerId);
     const info=this.requireConversation(peerId);
+    const threadId=Number(options?.threadId||options?.thread_or_saved_id||0);
+    if(threadId>0&&info.kind==='group'&&this.dialogs.isForum(peerId)) {
+      const {error}=await this.supabase.rpc('hoviyat_mark_forum_topic_read',{
+        p_group_id:info.entityUuid,p_topic_id:threadId,p_unread:false
+      });
+      if(error) throw error;
+      const topic=await this.dialogs.getForumTopicOrReload(peerId,threadId);
+      if(topic) {
+        topic.unread_count=0;
+        delete topic.pFlags?.unread_mark;
+      }
+      rootScope.dispatchEvent('history_reload',peerId as any);
+      return;
+    }
     if(info.kind==='system') {
       const {error}=await this.supabase.rpc('mark_hoviyat_system_messages_read');
       if(error) throw error;
