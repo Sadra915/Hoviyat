@@ -393,6 +393,39 @@ export class HoviyatDialogsManager {
   }
 
   getDialogOnly(peerId:number):Dialog.dialog|undefined { return this.dialogs.get(peerId); }
+
+  getAnyDialog(peerId:number,threadOrSavedId?:number|string):Dialog.dialog|undefined {
+    const dialog=this.dialogs.get(Number(peerId));
+    if(!dialog) return undefined;
+    // HOVIYAT Saved Messages is the signed-in user's own dialog. There are no
+    // topic/thread sub-dialogs in this backend yet, so only resolve the actual
+    // parent dialog; never synthesize forum or saved-thread objects.
+    if(threadOrSavedId!==undefined) {
+      const info=this.getConversationInfo(Number(peerId));
+      if(info?.kind!=='saved') return undefined;
+    }
+    return dialog;
+  }
+
+  getCachedDialogs():Dialog.dialog[] {
+    return this.getAllDialogs();
+  }
+
+  getPinnedOrders():Record<number,number[]> {
+    const state=readHoviyatState() as any;
+    const orders=state.pinnedOrders&&typeof state.pinnedOrders==='object'?state.pinnedOrders:{};
+    const result:Record<number,number[]>={};
+    for(const [key,value] of Object.entries(orders)) {
+      if(Array.isArray(value)) result[Number(key)]=value.map(Number).filter(Number.isSafeInteger);
+    }
+    for(const filter of state.filtersArr||[]) {
+      const id=Number(filter?.id);
+      if(Number.isSafeInteger(id)&&id>=0&&Array.isArray(filter?.pinnedPeerIds)) {
+        result[id]=filter.pinnedPeerIds.map(Number).filter(Number.isSafeInteger);
+      }
+    }
+    return result;
+  }
   getConversationInfo(peerId:number):{kind:'user'|'group'|'channel'|'system'|'saved';entityUuid:string}|undefined {
     if(peerId===SERVICE_PEER_ID) return {kind:'system',entityUuid:'hoviyat-system'};
     if(this.currentUid&&peerId===this.currentSelfPeerId) return {kind:'saved',entityUuid:this.currentUid};
