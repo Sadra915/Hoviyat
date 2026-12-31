@@ -51,7 +51,7 @@ function makeBackend() {
 describe('HOVIYAT native group/channel management adapter',()=>{
   it('creates a HOVIYAT group through the authorized create_group RPC and resolves its native peer id',async()=>{
     const {supabase,rpc,dialogs}=makeBackend();
-    rpc.mockImplementation(async(name:string,args:any)=>{
+    rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
       if(name==='create_group') return {data:{id:GROUP_UUID},error:null};
       if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:GROUP_UUID,peer_id:202}],error:null};
       return {data:{ok:true,name,args},error:null};
