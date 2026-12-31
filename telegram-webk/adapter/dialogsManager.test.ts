@@ -63,7 +63,7 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(dialogEvents.dispatchEvent).toHaveBeenCalledWith('dialog_unread',{
       peerId:42,dialog:expect.objectContaining({pFlags:{unread_mark:true}})
     });
-    expect(manager.getDialogUnreadCount(manager.getDialogOnly(42))).toBe(0);
+    expect(manager.getDialogOnly(42)?.unread_count).toBe(0);
   });
 
   it('clears only the requested manual unread marker and restores stored flags after reload',async()=>{
