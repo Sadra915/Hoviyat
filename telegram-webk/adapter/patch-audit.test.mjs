@@ -566,6 +566,7 @@ assert.ok(screenshotPatcher.includes('openHoviyatMiniApps')&&screenshotPatcher.i
 assert.ok(screenshotPatcher.includes("@capacitor/core'] = '6.1.2'"),'Web K must pin Capacitor Core for the native security bridge');
 const profileAdapter=read('src/hoviyat/profileManager.ts');
 const managerBridge=read('src/hoviyat/managerBridge.ts');
+const profilePatchSource=repoRead('scripts/patch-telegram-web-k.mjs');
 assert.ok(managerBridge.includes('HOVIYAT_MANAGER_NETWORK_UNAVAILABLE')&&managerBridge.includes('hoviyat:manager-network-error'),'failed manager network requests must report the exact manager and method instead of a generic Promise TypeError');
 
 const apiAdapter=read('src/hoviyat/apiManager.ts');
@@ -586,7 +587,6 @@ assert.ok(managerBridge.includes("['appProfileManager',new Set<string>(HOVIYAT_A
 assert.ok(managerBridge.includes("if(managerName==='appProfileManager' && methodSets.get(managerName)?.has(methodName))")&&managerBridge.includes('return await method.apply(profileManager,args);'),'appProfileManager calls must dispatch to the HoviyatProfileManager instance rather than falling through to the unsupported-method error');
 assert.ok(profileAdapter.includes("rpc('get_hoviyat_user_profile_full'")&&profileAdapter.includes('common_chats_count')&&profileAdapter.includes('this.fullProfiles.set(id,result)'),'user full profiles must use the privacy-aware server RPC and cache the authorized shared-chat result rather than reading the profiles table directly');
 assert.ok(profileAdapter.includes('if(id===0) return undefined;')&&profileAdapter.includes("if(id===0) return 0;"),'the Telegram Web K NULL_PEER_ID sentinel must be treated as absence and never queried as HOVIYAT user 0');
-const profilePatchSource=repoRead('scripts/patch-telegram-web-k.mjs');
 const profileNullGuard=profilePatchSource.includes("treat the Web K NULL_PEER_ID sentinel as absence before requesting profiles or photos")
   && profilePatchSource.includes('if(!peerId) return undefined;')
   && profilePatchSource.includes('if(!peerId) return Promise.resolve(undefined);');
