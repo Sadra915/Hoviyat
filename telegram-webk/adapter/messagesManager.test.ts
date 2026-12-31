@@ -194,6 +194,7 @@ function makeDialogs(kind:'user'|'group'|'channel'='user') {
     refreshFromSupabase:vi.fn(async()=>undefined),
     getDialogOnly:vi.fn(()=>undefined),
     setManualUnreadMark:vi.fn(async()=>undefined),
+    isForum:vi.fn(()=>false),
     getConversationInfo:vi.fn((peerId:number)=>peerId===42
       ? {kind:'user' as const,entityUuid:OTHER_UUID}
       : peerId===-42?{kind,entityUuid:OTHER_UUID}:undefined)
@@ -482,13 +483,13 @@ describe('HOVIYAT Supabase messages manager',()=>{
     expect(dialogs.setManualUnreadMark).toHaveBeenCalledWith(42,false);
   });
 
-  it('rejects thread-scoped unread marks until Forum Topics exist',async()=>{
+  it('rejects monoforum-only unread marks without confusing them with ordinary Forum topics',async()=>{
     const {client}=makeBackend();
     const dialogs=makeDialogs();
     const manager=new HoviyatMessagesManager(client,new HoviyatUsersManager(client),dialogs);
     await expect(manager.markDialogUnread({
       peerId:-42,read:false,monoforumThreadId:123
-    })).rejects.toThrow('HOVIYAT_FORUM_OR_SAVED_THREAD_UNREAD_NOT_SUPPORTED');
+    })).rejects.toThrow('HOVIYAT_MONOFORUM_UNREAD_NOT_SUPPORTED');
     expect(dialogs.setManualUnreadMark).not.toHaveBeenCalled();
   });
 
