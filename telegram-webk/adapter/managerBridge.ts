@@ -40,7 +40,7 @@ export const HOVIYAT_DIALOG_MANAGER_METHODS={
   dialogsStorage:['getDialogs','getFolderDialogs','getFolder','getFolderUnreadCount','getPinnedOrderForFilter','getPinnedOrders','getCachedDialogs','getAnyDialog','isDialogsLoaded','isDialogPinned','getDialogIndex','getDialogOnly',
     'flushForumTopicsCache','getForumTopicsPaginationOffsets','updateForumTopicsPaginationOffsets','getForumTopicsCache','getForumTopicsCacheIfExists','getForumTopicById','setTemporaryForumTopic','getForumTopic','getForumTopicOrReload','processTopics','processTopicsPromise','getForumUnreadCount','canManageTopic','canReopenTopic','getFilterType','isVirtualFilter','isFilterIdForForum','getFilterIdForForum'],
   appMessagesManager:[
-    'fillConversations','getDialogOnly','getHistory','getTopMessages','getTopicsSelectionActions','readTopics','markDialogsUnread','toggleTopicsClosed','deleteTopics','editForumTopic','createForumTopic','toggleDialogPin','toggleDialogsMute',
+    'fillConversations','getDialogOnly','getHistory','getTopMessages','getTopicsSelectionActions','readTopics','markDialogsUnread','toggleTopicsClosed','deleteTopics','editForumTopic','createForumTopic','toggleDialogPin','setDialogsPinned','toggleDialogsMute',
     'getMessageByPeer','getMessageById','getRichMessage','refreshRichMessage','reloadMessage','reloadMessages','fetchMessageReplyTo','togglePeerMute',
     'getConversationPreviews','loadConversationPreviews','sendText','sendMedia','sendFile','sendGrouped','editMessage','deleteMessages',
     'getScheduledMessages','getScheduledHistory','getScheduledMessageByPeer','deleteScheduledMessages','sendScheduledMessages',
@@ -280,6 +280,22 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     if(managerName==='dialogsStorage') return await (dialogsManager as any)[methodName](...args);
     if(managerName==='appMessagesManager'){
       if(methodName==='togglePeerMute') return await notificationsManager.togglePeerMute(args[0] as any);
+      if(methodName==='toggleDialogPin') {
+        const options=args[0] as any;
+        const peerId=Number(options?.peerId);
+        if(options?.topicOrSavedId!==undefined&&dialogsManager.isForum(peerId)) {
+          return await messagesManager.toggleDialogPin(options);
+        }
+        return await filtersManager.toggleDialogPin(peerId,Number(options?.filterId??0));
+      }
+      if(methodName==='setDialogsPinned') {
+        const options=args[0] as any;
+        return await filtersManager.toggleDialogsPin(
+          Number(options?.filterId??0),
+          Array.isArray(options?.peerIds)?options.peerIds.map(Number):[],
+          Boolean(options?.pinned)
+        );
+      }
       if(methodName==='toggleDialogsMute') {
         const options=args[0] as any;
         const dialogs=Array.isArray(options?.dialogs)?options.dialogs:[];
