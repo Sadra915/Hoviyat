@@ -609,7 +609,7 @@ try {
 
   // Exercise the real Settings overflow -> Edit Account route. A resolved
   // getSelf/getProfile RPC is not enough: the tab and its form must actually mount.
-  const settingsMore=page.locator('.settings-container .btn-menu-toggle').last();
+  const settingsMore=page.locator('.sidebar-header .btn-menu-toggle:visible').last();
   const afterPrivacyBack=await page.evaluate(()=>({
     headers:[...document.querySelectorAll('.sidebar-header')].map((element)=>({
       classes:element.className,
