@@ -71,6 +71,10 @@ function asPeerId(value: unknown): number | undefined {
 }
 
 function toUser(row: HoviyatPeerUserRow): MTUser.user {
+  const fullName=String(row.display_name||row.username||'').trim();
+  const firstSeparator=fullName.search(/\s/);
+  const firstName=firstSeparator>0?fullName.slice(0,firstSeparator):fullName;
+  const lastName=firstSeparator>0?fullName.slice(firstSeparator).trim():'';
   const online = Boolean(row.online);
   const lastSeen = row.last_seen_at ? Math.floor(Date.parse(row.last_seen_at) / 1000) : 0;
   const status: UserStatus = online
@@ -87,8 +91,8 @@ function toUser(row: HoviyatPeerUserRow): MTUser.user {
       contact: row.is_contact || undefined,
       verified: row.verified || undefined
     },
-    first_name: row.display_name || row.username || '',
-    last_name: '',
+    first_name: firstName,
+    last_name: lastName,
     username: row.username || undefined,
     photo: {_:'userProfilePhotoEmpty'},
     status,
