@@ -5,3 +5,7 @@
 [submodule "reference/hoviyat-previous"]
 	path = reference/hoviyat-previous
 	url = https://github.com/Sadra915/hoviyat-88143.git
+
+[submodule "reference/hoviyat-legacy-pwa"]
+	path = reference/hoviyat-legacy-pwa
+	url = https://github.com/Sadra915/hoviyat-88143.git

@@ -52,6 +52,7 @@ jobs:
 
       - name: Restore pinned previous HOVIYAT source snapshot for regression audits
         run: git submodule update --init --depth 1 reference/hoviyat-previous
+          git submodule update --init --depth 1 reference/hoviyat-legacy-pwa
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

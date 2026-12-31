@@ -38,6 +38,11 @@ jobs:
       - name: Checkout HOVIYAT
         uses: actions/checkout@v4
 
+      - name: Restore pinned HOVIYAT recovery snapshots
+        run: |
+          git submodule update --init --depth 1 reference/hoviyat-previous
+          git submodule update --init --depth 1 reference/hoviyat-legacy-pwa
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:

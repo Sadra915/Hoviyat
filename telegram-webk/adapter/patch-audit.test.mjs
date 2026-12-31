@@ -19,9 +19,14 @@ const dialogsAdapter=read('src/hoviyat/dialogsManager.ts');
 const repoRead = file => {
   const primary = path.resolve(process.cwd(),file);
   if(fs.existsSync(primary)) return fs.readFileSync(primary,'utf8');
-  const pinnedReference = path.resolve(process.cwd(),'reference/hoviyat-previous',file);
-  if(fs.existsSync(pinnedReference)) return fs.readFileSync(pinnedReference,'utf8');
-  throw new Error('Required HOVIYAT regression source is missing from both the current repository and pinned previous snapshot: '+file);
+  const referenceCandidates = [
+    path.resolve(process.cwd(),'reference/hoviyat-previous',file),
+    path.resolve(process.cwd(),'reference/hoviyat-legacy-pwa',file)
+  ];
+  for(const candidate of referenceCandidates) {
+    if(fs.existsSync(candidate)) return fs.readFileSync(candidate,'utf8');
+  }
+  throw new Error('Required HOVIYAT regression source is missing from the current repository and pinned recovery snapshots: '+file);
 };
 const legacyGroups=repoRead('archive/legacy-root-pwa/js/groups.js');
 const legacyChannels=repoRead('archive/legacy-root-pwa/js/channels.js');
