@@ -138,7 +138,8 @@ export const HOVIYAT_APP_CHAT_INVITE_METHODS=[
   'getAdminsWithInvites','getChatInviteImporters','reloadPendingJoinRequests','saveChatInvite'
 ] as const;
 
-export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors','getTimezonesList'] as const;
+export const HOVIYAT_APP_API_METHODS=['getConfig','getAppConfig','getThemeParams','setThemeParams','getPeerColors','getPeerProfileColors','getTimezonesList','getLimit'] as const;
+export const HOVIYAT_APP_BUSINESS_METHODS=['getConnectedBot'] as const;
 
 export const HOVIYAT_APP_STORIES_METHODS=['hasArchive','getAllStories','getPinnedStories','getStealthMode'] as const;
 export const HOVIYAT_APP_EMOJI_METHODS=['prepareAndSearchEmojis','getEmojiVariants','saveEmojiVariant','getRecentEmojis','modifyRecentEmoji','pushRecentEmoji','deleteRecentEmoji','getCustomEmojiDocuments','getCachedCustomEmojiDocuments','getCustomEmojiDocument','getCustomEmojis','getEmojiGroups','searchCustomEmoji'] as const;
@@ -186,6 +187,7 @@ const methodSets=new Map<string,Set<string>>([
   ['appBoostsManager',new Set<string>(HOVIYAT_APP_BOOST_METHODS)],
   ['appChatInvitesManager',new Set<string>(HOVIYAT_APP_CHAT_INVITE_METHODS)],
   ['appProfileManager',new Set<string>(HOVIYAT_APP_PROFILE_METHODS)],
+  ['appBusinessManager',new Set<string>(HOVIYAT_APP_BUSINESS_METHODS)],
   ['appStoriesManager',new Set<string>(HOVIYAT_APP_STORIES_METHODS)],
   ['appEmojiManager',new Set<string>(HOVIYAT_APP_EMOJI_METHODS)],
   ['appSeamlessLoginManager',new Set<string>(HOVIYAT_APP_SEAMLESS_LOGIN_METHODS)],
@@ -223,6 +225,14 @@ async function callHoviyatMethod(managerName:string,methodName:string,args:unkno
     const method=(economyManager as any)[methodName];
     if(typeof method!=='function') throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
     return await method.apply(economyManager,args);
+  }
+  if(managerName==='appBusinessManager' && methodSets.get(managerName)?.has(methodName)) {
+    if(methodName==='getConnectedBot') {
+      // HOVIYAT has no connected-bot backend yet. Returning the real absent state
+      // lets the original Edit Profile form mount without invoking Telegram Business RPCs.
+      return undefined;
+    }
+    throw new HoviyatUnsupportedManagerMethodError(managerName,methodName);
   }
   if(managerName==='appProfileManager' && methodSets.get(managerName)?.has(methodName)) {
     const method=(profileManager as any)[methodName];
