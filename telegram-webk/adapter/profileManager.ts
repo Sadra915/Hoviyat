@@ -525,7 +525,7 @@ export class HoviyatProfileManager {
         );
       }
     }
-    return cached||this.getProfileByPeerId(Number(self.id),true);
+    return cached||self;
   }
 
   async getAdminedPersonalChannels():Promise<number[]> {
