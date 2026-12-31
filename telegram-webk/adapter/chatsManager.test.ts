@@ -69,7 +69,7 @@ describe('HOVIYAT native group/channel management adapter',()=>{
 
   it('creates a broadcast HOVIYAT channel using the owner-scoped channels insert and resolves its peer id',async()=>{
     const {supabase,rpc,dialogs,insertedChannels,channelQuery}=makeBackend();
-    rpc.mockImplementation(async(name:string,args:any)=>{
+    rpc.mockImplementation(async(name:string,args:any):Promise<any>=>{
       if(name==='resolve_hoviyat_peer_ids') return {data:[{entity_uuid:CHANNEL_UUID,peer_id:101}],error:null};
       return {data:{ok:true,name,args},error:null};
     });
