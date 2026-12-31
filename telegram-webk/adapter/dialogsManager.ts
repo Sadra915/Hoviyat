@@ -233,7 +233,8 @@ export class HoviyatDialogsManager {
         _:'chat',
         id:numeric,
         title:row.name||'گروه',
-        pFlags:{forum:row.is_forum||undefined,noforwards:row.content_protection||undefined},
+        pFlags:{noforwards:row.content_protection||undefined},
+        hoviyat_forum_unavailable:Boolean(row.is_forum),
         content_protection:Boolean(row.content_protection),
         boosts_unrestrict:Number(row.boosts_to_unblock_restrictions||0),
         boosts_applied:0,
@@ -481,7 +482,7 @@ export class HoviyatDialogsManager {
     const rights=this.adminRightsByChatId.get(id);
     return rights?Boolean(rights.view_participants):true;
   }
-  isForum(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.forum); }
+  isForum(_chatId:number):boolean { return false; }
   isMegagroup(chatId:number):boolean { return Boolean((this.chats.get(Math.abs(chatId)) as any)?.pFlags?.megagroup); }
   isInChat(chatId:number,userPeerId?:number):boolean {
     const memberUuid=userPeerId===undefined
