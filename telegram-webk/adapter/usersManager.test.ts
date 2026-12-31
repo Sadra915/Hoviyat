@@ -19,6 +19,7 @@ const SELF_UUID = '00000000-0000-4000-8000-000000000001';
 const OTHER_UUID = '00000000-0000-4000-8000-000000000002';
 
 function makeClient(presenceFailure = false) {
+  let selfUsername='self_test';
   const rpc = vi.fn(async (name: string, args: any): Promise<any> => {
     if(name === 'search_profile_by_username') {
       return {data:[{
@@ -36,7 +37,7 @@ function makeClient(presenceFailure = false) {
       return {data:(args.p_peer_ids as number[]).filter((id:number)=>id===17||id===42).map((id:number)=>({
         peer_id:id,
         entity_uuid:id === 17 ? SELF_UUID : OTHER_UUID,
-        username:id === 17 ? 'self_test' : 'sadra_test',
+        username:id === 17 ? selfUsername : 'sadra_test',
         display_name:id === 17 ? 'Self Test' : 'Sadra Test',
         photo_url:null as string|null,
         bio:'',
@@ -65,7 +66,7 @@ function makeClient(presenceFailure = false) {
     rpc,
     from
   };
-  return {client:client as SupabaseClient, rpc, from};
+  return {client:client as SupabaseClient, rpc, from, setSelfUsername:(value:string)=>{selfUsername=value;}};
 }
 
 describe('HOVIYAT Supabase user-manager bridge', () => {
@@ -118,14 +119,14 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
   });
 
   it('updates only the current profile username and refreshes the local peer model',async()=>{
-    const {client,rpc}=makeClient();
+    const {client,rpc,setSelfUsername}=makeClient();
     const base=rpc.getMockImplementation();
     rpc.mockImplementation(async(name:string,args:any)=>{
       if(name==='search_profile_by_username') return {data:[],error:null};
       return base ? await base(name,args) : {data:null,error:{message:'Unexpected RPC '+name}};
     });
     const profileQuery:any={
-      update:vi.fn(()=>profileQuery),
+      update:vi.fn((payload:any)=>{setSelfUsername(payload.username||'');return profileQuery;}),
       eq:vi.fn(()=>profileQuery),
       select:vi.fn(()=>profileQuery),
       maybeSingle:vi.fn(async()=>({data:{id:SELF_UUID,username:'new_name'},error:null}))
