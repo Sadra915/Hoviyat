@@ -23,9 +23,9 @@ const fixtures=vi.hoisted(()=>{
   return {
     state,
     getUser:vi.fn(async()=>({data:{user:{id:state.userId}},error:null})),
-    from:vi.fn(()=>({
-      select:()=>({
-        eq:async()=>({data:state.rows,error:null})
+    from:vi.fn((_table:string)=>({
+      select:(_columns:string)=>({
+        eq:async(_column:string,_value:string):Promise<{data:any[];error:null}>=>({data:state.rows,error:null})
       })
     }))
   };
