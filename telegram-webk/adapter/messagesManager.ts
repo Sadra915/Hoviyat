@@ -1206,10 +1206,16 @@ export class HoviyatMessagesManager {
   }
 
   private isTopicMuted(peerId:number,topicId:number):boolean {
-    const state=readHoviyatState() as any;
-    const settings=state?.notifySettings||{};
-    const key=String(peerId)+'_'+String(topicId);
-    const value=settings.notifyForumTopic?.[key]||settings.notifyPeer?.[String(peerId)]||{};
+    const state=(readHoviyatState() as any)?.notifySettings||{};
+    const peerKey=String(peerId);
+    const topicKey=peerKey+'_'+String(topicId);
+    // Match notificationsManager.localSettings(): topic overrides peer, peer
+    // overrides the account-wide group notification bucket.
+    const value={
+      ...(state.notifyChats||{}),
+      ...(state.notifyPeer?.[peerKey]||{}),
+      ...(state.notifyForumTopic?.[topicKey]||{})
+    };
     return Boolean(value.silent)||Number(value.mute_until||0)>Math.floor(Date.now()/1000);
   }
 
