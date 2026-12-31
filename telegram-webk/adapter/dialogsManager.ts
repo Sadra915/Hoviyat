@@ -8,7 +8,7 @@ import {dispatchHoviyatStateManager,readHoviyatState} from './stateStore';
 
 type IdentityRow = {entity_uuid:string; peer_id:string|number};
 type ChatRow = {id:string; members:string[]; member_info:Record<string, any>; last_message:string; last_message_at:string; unread_counts:Record<string,number>; last_read:Record<string, any>};
-type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; is_forum:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
+type GroupRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; is_forum:boolean; view_forum_as_messages?:boolean; username:string|null; is_blocked:boolean; permissions?:Record<string,boolean>; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean;}
 type ChannelRow = {id:string; name:string; description:string; photo_url:string; owner_id:string; last_message:string; last_message_at:string; verified:boolean; username:string|null; is_public:boolean; content_protection?:boolean; boosts_to_unblock_restrictions?:number; slow_mode_seconds?:number; allowed_reactions?:any; reactions_limit?:number; participants_hidden?:boolean; join_approval?:boolean; pre_history_hidden?:boolean; join_to_send?:boolean; anti_spam_enabled?:boolean; signatures_enabled?:boolean; signatures_profiles_enabled?:boolean; paid_messages_enabled?:boolean; paid_messages_stars?:number;}
 
 const EMPTY_NOTIFY: PeerNotifySettings = {_:'peerNotifySettings', mute_until:0, show_previews:true, silent:false};
@@ -148,7 +148,7 @@ export class HoviyatDialogsManager {
     const [groupResult,channelResult]=await Promise.all([
       groupEntityIds.length
         ? this.supabase.from('groups')
-            .select('id,name,description,photo_url,owner_id,last_message,last_message_at,is_forum,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,reactions_limit,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
+            .select('id,name,description,photo_url,owner_id,last_message,last_message_at,is_forum,view_forum_as_messages,username,is_blocked,permissions,participants_hidden,linked_channel_id,content_protection,boosts_to_unblock_restrictions,slow_mode_seconds,allowed_reactions,reactions_limit,join_approval,pre_history_hidden,join_to_send,anti_spam_enabled')
             .in('id',groupEntityIds).eq('is_blocked',false)
             .order('last_message_at',{ascending:false}).limit(300)
         : Promise.resolve({data:[],error:null}),
@@ -261,7 +261,7 @@ export class HoviyatDialogsManager {
         _:'chat',
         id:numeric,
         title:row.name||'گروه',
-        pFlags:{noforwards:row.content_protection||undefined,forum:row.is_forum||undefined,megagroup:row.is_forum||undefined},
+        pFlags:{noforwards:row.content_protection||undefined,forum:row.is_forum||undefined,megagroup:row.is_forum||undefined,view_forum_as_messages:row.view_forum_as_messages||undefined},
         hoviyat_chat_type:'group',
         content_protection:Boolean(row.content_protection),
         boosts_unrestrict:Number(row.boosts_to_unblock_restrictions||0),
