@@ -78,10 +78,10 @@ describe('HOVIYAT dialog folders and pin order',()=>{
     expect(manager.getDialogOnly(42)?.pFlags.unread_mark).toBeUndefined();
   });
 
-  it('never exposes legacy is_forum flags as topic-capable HOVIYAT groups',()=>{
+  it('recognizes Forum capability for groups with the native Forum flag',()=>{
     const internals=manager as any;
     internals.chats.set(202,{_:'chat',id:202,pFlags:{forum:true}});
-    expect(manager.isForum(202)).toBe(false);
+    expect(manager.isForum(202)).toBe(true);
   });
 
   it('treats the current user peer as a first-class Saved Messages conversation',()=>{
