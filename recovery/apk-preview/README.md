@@ -22,7 +22,9 @@ Therefore this package is **recovery/reference material only**. Do not place its
 | `04_CAPACITOR_BRIDGE.zip` | Native bridge and Capacitor configuration | 3 |
 | `05_ANDROID_PACKAGE.zip` | Android manifest, DEX bytecode, resources, Kotlin metadata and signing metadata | 482 |
 
-The five ZIP files are the separately downloadable extraction packages produced from the APK. Their exact byte sizes and SHA-256 checksums are recorded in `ARCHIVE_PARTS.json`. The original APK SHA-256 and package metadata are in `APK_RECOVERY_MANIFEST.json`.
+The five ZIP files were generated as separately downloadable extraction packages. Their exact byte sizes and SHA-256 checksums are recorded in `ARCHIVE_PARTS.json`. The original APK SHA-256 and package metadata are in `APK_RECOVERY_MANIFEST.json`.
+
+**Git transfer status:** the recovery README, manifest, part checksums and extraction script are committed to this repository. The five bulky binary ZIP packages are not included in Git history in this commit; they are separate companion downloads and still need to be uploaded to a GitHub Release or other binary-artifact store. This directory does not claim that those binary ZIPs have already been pushed to GitHub.
 
 ## Source provenance
 
