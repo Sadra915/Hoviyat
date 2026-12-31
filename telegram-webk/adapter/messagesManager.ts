@@ -1257,9 +1257,13 @@ export class HoviyatMessagesManager {
 
   async readTopics(options:{peerId:number;topicIds:number[]}):Promise<void> {
     await Promise.all((options.topicIds||[]).map(async topicId=>{
-      const topic=await this.dialogs.getForumTopicOrReload(options.peerId,Number(topicId));
-      if(!topic||!Number(topic.unread_count||0)) return;
-      await this.readHistory({peerId:options.peerId,threadId:Number(topicId)});
+      try {
+        const topic=await this.dialogs.getForumTopicOrReload(options.peerId,Number(topicId));
+        if(!topic||!Number(topic.unread_count||0)) return;
+        await this.readHistory({peerId:options.peerId,threadId:Number(topicId),maxId:Number(topic.top_message||0)});
+      } catch(error) {
+        console.warn('[HOVIYAT] one selected Forum topic could not be marked read',topicId,error);
+      }
     }));
   }
 
