@@ -49,7 +49,7 @@ export class HoviyatDialogsManager {
     // tuples. An empty array fires the event but refreshes no visible rows.
     const updates=this.getAllDialogs().map(dialog=>[
       dialog.peerId,
-      {dialog,topics:[]}
+      {dialog,topics:[] as any[]}
     ]);
     rootScope.dispatchEvent('dialogs_multiupdate',updates as any);
   }
