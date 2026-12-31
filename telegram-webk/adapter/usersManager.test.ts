@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from 'vitest';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {HoviyatUsersManager} from '../hoviyat/usersManager';
+import {SERVICE_PEER_ID} from '@appManagers/constants';
 const recentStateMock=vi.hoisted(()=>{
   const state:any={recentSearch:[],recentlyClosedChats:[]};
   const dispatch=vi.fn(async(method:string,args:any[])=>{
@@ -92,6 +93,27 @@ describe('HOVIYAT Supabase user-manager bridge', () => {
     await manager.clearRecentSearch();
     expect(recentStateMock.state.recentSearch).toEqual([]);
     expect(recentStateMock.dispatch).toHaveBeenLastCalledWith('pushToState',['recentSearch',[]]);
+  });
+
+  it('provides a native HOVIYAT support peer for the system dialog without a remote profile row',async()=>{
+    const {client,rpc}=makeClient();
+    const manager=new HoviyatUsersManager(client);
+
+    const direct=await manager.getUser(SERVICE_PEER_ID);
+    const listed=await manager.getApiUsers([SERVICE_PEER_ID]);
+
+    expect(direct).toMatchObject({
+      _: 'user',
+      id: SERVICE_PEER_ID,
+      first_name: 'هویت',
+      username: 'HOVIYAT',
+      pFlags: {verified:true,support:true}
+    });
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toBe(direct);
+    expect(rpc).not.toHaveBeenCalledWith('get_hoviyat_peer_users',expect.objectContaining({
+      p_peer_ids:[SERVICE_PEER_ID]
+    }));
   });
 
   it('splits the stored display name into editable first-name and last-name fields',async()=>{
