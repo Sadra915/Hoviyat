@@ -54,7 +54,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         const row={
           id:'00000000-0000-4000-8000-000000000505',user_id:SELF_UUID,
           source_type:args.p_source_type,source_id:args.p_source_id,message_id:args.p_message_id,
-          body:'Saved from source',message_type:'text',media_url:null,duration:null,waveform:[],
+          body:'Saved from source',message_type:'text',media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],
           sender_id:OTHER_UUID,sender_name:'Other Test',note:args.p_note||'',
           created_at:'2026-12-28T10:00:00.000Z'
         };
@@ -71,7 +71,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
         const row={
           id:'00000000-0000-4000-8000-000000000606',user_id:SELF_UUID,
           source_type:'note',source_id:'self',message_id:'00000000-0000-4000-8000-000000000607',
-          body:args.p_body,message_type:'text',media_url:null,duration:null,waveform:[],
+          body:args.p_body,message_type:'text',media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],
           sender_id:SELF_UUID,sender_name:'Self Test',note:'',
           created_at:'2026-12-28T10:01:00.000Z'
         };
@@ -86,7 +86,7 @@ function makeBackend(readMarkers={read_inbox_max_id:95,read_outbox_max_id:80}) {
       case 'get_hoviyat_messages_v2':
         return {data:[{
           id:args.p_peer_id<0?CHANNEL_POST_UUID:MESSAGE_UUID,sender_id:SELF_UUID,type:'text',body:args.p_peer_id<0?'Channel post':'Supabase message',
-          media_url:null,duration:null,waveform:[],reactions:{},
+          media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],reactions:{},
           created_at:'2026-12-25T10:00:00.000Z',reply_to:null,edited_at:null
         }],error:null};
       case 'resolve_hoviyat_message_ids':
@@ -392,7 +392,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     (manager as any).readMarkersByPeer.set(42,{readInboxMaxId:90,readOutboxMaxId:80});
     const row:any={
       id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:OTHER_UUID,type:'text',body:'Incoming',
-      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
       reply_to:null,edited_at:null
     };
     const message=(manager as any).toMessage(42,100,MESSAGE_UUID,row,42,SELF_UUID);
@@ -452,7 +452,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
     const row:any={
       id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:SELF_UUID,type:'text',body:'Forwarded text',
-      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
       reply_to:null,edited_at:null,forwarded_from_peer_id:42,
       forwarded_from_message_id:CHANNEL_POST_UUID,forwarded_from_sender_id:OTHER_UUID,
       forwarded_from_sender_name:'Original Sender',forwarded_at:'2026-12-25T09:00:00.000Z'
@@ -490,7 +490,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     const manager=new HoviyatMessagesManager(client,users,makeDialogs());
     const row:any={
       id:MESSAGE_UUID,chat_id:'chat-uuid-1',sender_id:SELF_UUID,type:'text',body:'Forwarded text',
-      media_url:null,duration:null,waveform:[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
+      media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],reactions:{},created_at:'2026-12-25T10:00:00.000Z',
       reply_to:null,edited_at:null,forwarded_from_peer_id:42,
       forwarded_from_message_id:CHANNEL_POST_UUID,forwarded_from_sender_id:OTHER_UUID,
       forwarded_from_sender_name:'Original Sender',forwarded_at:'2026-12-25T09:00:00.000Z'
@@ -724,7 +724,7 @@ describe('HOVIYAT Supabase messages manager',()=>{
     savedRows.push({
       id:'00000000-0000-4000-8000-000000000505',user_id:SELF_UUID,
       source_type:'private',source_id:'chat-uuid-1',message_id:MESSAGE_UUID,
-      body:'Saved from private chat',message_type:'text',media_url:null,duration:null,waveform:[],
+      body:'Saved from private chat',message_type:'text',media_url:null as string|null,duration:null as number|null,waveform:[] as unknown[],
       sender_id:OTHER_UUID,sender_name:'Other Test',note:'important',
       created_at:'2026-12-28T10:00:00.000Z'
     });
